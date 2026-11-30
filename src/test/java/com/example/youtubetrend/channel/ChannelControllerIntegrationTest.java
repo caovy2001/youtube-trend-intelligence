@@ -4,7 +4,7 @@ import com.example.youtubetrend.channel.model.VideoFormat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.*;
 
 import java.util.Map;
@@ -82,18 +82,18 @@ class ChannelControllerIntegrationTest {
     }
 
     private Map<String, Object> validRequest() {
-        return new java.util.LinkedHashMap<>(Map.of(
-            "name", "Tech Reviews",
-            "niche", "Technology",
-            "description", "Practical technology reviews",
-            "targetAgeMin", 18,
-            "targetAgeMax", 35,
-            "targetLanguage", "English",
-            "targetMarket", "United States",
-            "targetDurationMin", 5,
-            "targetDurationMax", 15,
-            "contentPillars", java.util.List.of("Reviews", "Tutorials"),
-            "videoFormats", java.util.List.of("LONG_FORM", "SHORTS")
+        return new java.util.LinkedHashMap<>(Map.ofEntries(
+            Map.entry("name", "Tech Reviews"),
+            Map.entry("niche", "Technology"),
+            Map.entry("description", "Practical technology reviews"),
+            Map.entry("targetAgeMin", 18),
+            Map.entry("targetAgeMax", 35),
+            Map.entry("targetLanguage", "English"),
+            Map.entry("targetMarket", "United States"),
+            Map.entry("targetDurationMin", 5),
+            Map.entry("targetDurationMax", 15),
+            Map.entry("contentPillars", java.util.List.of("Reviews", "Tutorials")),
+            Map.entry("videoFormats", java.util.List.of("LONG_FORM", "SHORTS"))
         ));
     }
 }
