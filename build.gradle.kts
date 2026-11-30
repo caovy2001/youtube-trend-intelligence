@@ -19,6 +19,7 @@ dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-jackson")
     // Existing application code uses Jackson 2 (com.fasterxml.jackson.*).
     implementation("org.springframework.boot:spring-boot-jackson2")
