@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
@@ -94,7 +95,7 @@ class KeywordControllerIntegrationTest {
             Map.of("seedKeywords", List.of("space"))));
     }
 
-    private HttpStatus postStatus(String url, Map<String, Object> request) {
+    private HttpStatusCode postStatus(String url, Map<String, Object> request) {
         return rest.postForEntity(url, request, String.class).getStatusCode();
     }
 
