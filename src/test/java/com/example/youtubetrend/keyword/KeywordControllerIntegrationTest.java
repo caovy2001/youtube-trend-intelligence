@@ -34,7 +34,6 @@ class KeywordControllerIntegrationTest {
     @Test
     void shouldGenerateDeduplicateAndPersistKeywords() {
         UUID channelId = createChannel();
-
         Map<String, Object> request = Map.of(
             "seedKeywords", List.of("Black Hole", "Space Exploration"),
             "maxResults", 20
@@ -73,18 +72,14 @@ class KeywordControllerIntegrationTest {
     @Test
     void shouldRejectInvalidGenerationRequests() {
         UUID channelId = createChannel();
+        String url = "/api/channels/" + channelId + "/keywords/generate";
 
-        assertEquals(HttpStatus.BAD_REQUEST, rest.postForEntity(
-            "/api/channels/" + channelId + "/keywords/generate",
-            Map.of("seedKeywords", List.of(" ")), List.class).getStatusCode());
-
-        assertEquals(HttpStatus.BAD_REQUEST, rest.postForEntity(
-            "/api/channels/" + channelId + "/keywords/generate",
-            Map.of("seedKeywords", List.of("valid"), "maxResults", 0), List.class).getStatusCode());
-
-        assertEquals(HttpStatus.BAD_REQUEST, rest.postForEntity(
-            "/api/channels/" + channelId + "/keywords/generate",
-            Map.of("seedKeywords", List.of("valid"), "maxResults", 51), List.class).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, postStatus(
+            url, Map.of("seedKeywords", List.of(" "))));
+        assertEquals(HttpStatus.BAD_REQUEST, postStatus(
+            url, Map.of("seedKeywords", List.of("valid"), "maxResults", 0)));
+        assertEquals(HttpStatus.BAD_REQUEST, postStatus(
+            url, Map.of("seedKeywords", List.of("valid"), "maxResults", 51)));
     }
 
     @Test
@@ -94,9 +89,13 @@ class KeywordControllerIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, rest.getForEntity(
             "/api/channels/" + unknownId + "/keywords", List.class).getStatusCode());
 
-        assertEquals(HttpStatus.NOT_FOUND, rest.postForEntity(
+        assertEquals(HttpStatus.NOT_FOUND, postStatus(
             "/api/channels/" + unknownId + "/keywords/generate",
-            Map.of("seedKeywords", List.of("space")), List.class).getStatusCode());
+            Map.of("seedKeywords", List.of("space"))));
+    }
+
+    private HttpStatus postStatus(String url, Map<String, Object> request) {
+        return rest.postForEntity(url, request, String.class).getStatusCode();
     }
 
     private UUID createChannel() {
