@@ -86,9 +86,10 @@ class KeywordControllerIntegrationTest {
     @Test
     void shouldReturnNotFoundForUnknownChannel() {
         UUID unknownId = UUID.randomUUID();
+        String keywordsUrl = "/api/channels/" + unknownId + "/keywords";
 
         assertEquals(HttpStatus.NOT_FOUND, rest.getForEntity(
-            "/api/channels/" + unknownId + "/keywords", List.class).getStatusCode());
+            keywordsUrl, String.class).getStatusCode());
 
         assertEquals(HttpStatus.NOT_FOUND, postStatus(
             "/api/channels/" + unknownId + "/keywords/generate",
