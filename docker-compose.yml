@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: youtube_trend
+      POSTGRES_USER: youtube
+      POSTGRES_PASSWORD: youtube
+    ports:
+      - "5432:5432"
+    volumes:
+      - youtube_trend_data:/var/lib/postgresql/data
+volumes:
+  youtube_trend_data:

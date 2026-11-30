@@ -1,0 +1,218 @@
+# YouTube Trend Intelligence – Spring Boot MVP
+
+A modular monolith implementing the first seven planned modules:
+
+1. **Channel Configuration** – create, read, update and delete channel profiles.
+2. **Keyword Engine** – expand, classify, deduplicate and persist research keywords.
+3. **YouTube Data Collection** – collect public video metadata using YouTube Data API v3.
+4. **AI Analysis** – interpret collected metadata in the context of the channel.
+5. **Topic Scoring** – rank candidate topics using an explainable weighted heuristic.
+6. **Content Opportunity List** – build a reviewable backlog linked to source videos.
+7. **Human Approval** – explicitly approve or reject opportunities before production.
+
+Not implemented yet: script generation and later production/publishing modules.
+
+## Requirements
+
+- JDK 26
+- Docker + Docker Compose
+- Gradle 8.14+ (or a compatible Gradle version for the selected JDK)
+
+## Run
+
+```bash
+docker compose up -d
+gradle bootRun
+```
+
+API base URL: `http://localhost:8080`.
+
+Default keyword provider is `rule-based`, so no API key is needed. To enable the OpenAI-compatible provider:
+
+```bash
+export KEYWORD_PROVIDER=openai
+export OPENAI_API_KEY=your-api-key
+export OPENAI_MODEL=gpt-4.1-mini
+gradle bootRun
+```
+
+An OpenAI-compatible gateway can be configured with `OPENAI_BASE_URL`.
+
+## 1. Create a channel
+
+`POST /api/channels`
+
+```json
+{
+  "name": "AI Visual Documentary",
+  "niche": "Science and Technology",
+  "description": "Cinematic science explainers for a global audience",
+  "targetAgeMin": 18,
+  "targetAgeMax": 35,
+  "targetLanguage": "English",
+  "targetMarket": "Global",
+  "targetDurationMin": 8,
+  "targetDurationMax": 15,
+  "contentPillars": ["Space", "Science", "What If", "Future Technology"],
+  "videoFormats": ["LONG_FORM", "SHORTS"]
+}
+```
+
+Other endpoints:
+
+- `GET /api/channels`
+- `GET /api/channels/{channelId}`
+- `PUT /api/channels/{channelId}` (same body as create)
+- `DELETE /api/channels/{channelId}`
+
+## 2. Generate keywords
+
+`POST /api/channels/{channelId}/keywords/generate`
+
+```json
+{
+  "seedKeywords": ["Black Hole", "Space Exploration"],
+  "maxResults": 20
+}
+```
+
+List saved keywords:
+
+`GET /api/channels/{channelId}/keywords`
+
+Keyword types: `SEED`, `RELATED`, `LONG_TAIL`, `QUESTION`, `TRENDING`.
+
+The current providers intentionally do not mark suggestions as `TRENDING`. A keyword is not trending just because an LLM generated it; that label must be backed by later trend-source data.
+
+## Design notes
+
+- Channel settings are persisted and can be reused by later modules.
+- Keyword generation is abstracted behind `KeywordExpansionProvider`.
+- The default provider creates deterministic starter suggestions for local testing.
+- The OpenAI-compatible provider can be enabled using environment variables.
+- Keyword deduplication is enforced in application logic and by a database unique constraint.
+- API keys should be stored in environment variables, never committed to source control.
+
+## 3. YouTube Data Collection
+
+The collection module searches public video metadata through the official YouTube Data API v3. It does not scrape YouTube pages.
+
+Configure a YouTube Data API key from Google Cloud:
+
+```bash
+export YOUTUBE_API_KEY=your-youtube-data-api-key
+gradle bootRun
+```
+
+Run collection for a channel (the channel must already have active keywords):
+
+```bash
+curl -X POST http://localhost:8080/api/channels/{channelId}/collection-runs
+```
+
+List collected videos:
+
+```bash
+curl http://localhost:8080/api/channels/{channelId}/collected-videos
+```
+
+List videos from one collection run:
+
+```bash
+curl http://localhost:8080/api/collection-runs/{runId}/videos
+```
+
+Collection behavior:
+
+- Searches active saved keywords in batches of 5–10 keywords, with at most 3 rounds per run.
+- Stops early when a video reaches the configured opportunity-score threshold.
+- Fetches video statistics and duration in batches, then stores metadata and computed metrics.
+- Uses `NO_RESULT`, `LOW_QUALITY`, `NO_OPPORTUNITY`, `EXHAUSTED`, `COMPLETED`, and `FAILED` run statuses so an empty result is an explicit outcome, not an infinite retry.
+- `EXHAUSTED` means the bounded search budget was used while more active keywords remained.
+- Quality defaults: at least 100 views, between 1 and 365 days old. Opportunity score combines logarithmic views-per-day velocity (70 points max) and engagement rate (30 points max). This is an initial heuristic, not a claim that a video is objectively viral.
+
+Environment settings (all optional except the API key when collection is invoked):
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `YOUTUBE_MAX_ROUNDS` | `3` | Maximum search rounds (hard-capped at 3) |
+| `YOUTUBE_KEYWORDS_PER_ROUND` | `10` | Keywords per round (hard-capped to 5–10) |
+| `YOUTUBE_MAX_RESULTS_PER_KEYWORD` | `10` | Results per search |
+| `YOUTUBE_MINIMUM_VIEWS` | `100` | Minimum view count |
+| `YOUTUBE_MINIMUM_AGE_DAYS` | `1` | Exclude very new uploads |
+| `YOUTUBE_MAXIMUM_AGE_DAYS` | `365` | Maximum video age |
+| `YOUTUBE_MINIMUM_OPPORTUNITY_SCORE` | `10.0` | Early-stop threshold |
+
+The default YouTube API project quota allows 100 `search.list` calls per day. A maximum 3 × 10 keyword run therefore uses up to 30 search calls, before any other application usage. Monitor quota in Google Cloud Console and avoid running collection repeatedly without need.
+
+## 4. AI Analysis
+
+Analyze all videos in a collection run:
+
+```bash
+curl -X POST http://localhost:8080/api/collection-runs/{runId}/analysis
+```
+
+The module produces a topic, summary, audience fit, hook, content angle and format suggestion for each collected video. Configure `OPENAI_API_KEY` to use the OpenAI-compatible provider. Without a key, a deterministic rule-based fallback is used. If the AI provider fails for an individual video, that video also falls back instead of failing the entire run.
+
+Important: this module analyzes **video metadata** (title, description, channel context and public statistics), not the actual video or its transcript. AI-generated interpretations must be verified before production.
+
+## 5. Topic Scoring
+
+Score analyzed videos:
+
+```bash
+curl -X POST http://localhost:8080/api/collection-runs/{runId}/topic-scores
+```
+
+Scores are normalized to 0–100 and combined using this initial, explainable heuristic:
+
+| Factor | Weight |
+|---|---:|
+| Demand proxy (log views) | 20% |
+| Velocity (log views/day) | 25% |
+| Engagement | 15% |
+| Channel fit (content pillars) | 25% |
+| Freshness | 15% |
+
+This is a prioritization heuristic, not a prediction of future views or proof of market demand. Tune weights only after collecting labeled outcomes.
+
+## 6. Content Opportunity List
+
+Create opportunities with a default minimum score of 50:
+
+```bash
+curl -X POST 'http://localhost:8080/api/collection-runs/{runId}/opportunities?minScore=50'
+```
+
+Read a channel's opportunity backlog:
+
+```bash
+curl http://localhost:8080/api/channels/{channelId}/opportunities
+curl 'http://localhost:8080/api/channels/{channelId}/opportunities?status=PENDING'
+```
+
+Each opportunity links to its source video, analysis and score, and includes a rationale, suggested hook and content angle.
+
+## 7. Human Approval
+
+A human must approve an opportunity before it can move to later production steps. List pending opportunities using `?status=PENDING`, then review one:
+
+```bash
+curl -X POST http://localhost:8080/api/opportunities/{opportunityId}/review \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"APPROVED","note":"Fits the channel and has a distinct angle."}'
+```
+
+Allowed review states: `APPROVED` and `REJECTED`. A reviewed item cannot be silently reviewed again; this protects the decision history. No script is generated automatically by these modules.
+
+### Pipeline order
+
+For a collection run, execute these steps in order:
+
+1. `POST /api/collection-runs/{runId}/analysis`
+2. `POST /api/collection-runs/{runId}/topic-scores`
+3. `POST /api/collection-runs/{runId}/opportunities?minScore=50`
+4. `GET /api/channels/{channelId}/opportunities?status=PENDING`, then review selected items.
+
+Migration `V3__ai_analysis_scoring_opportunities.sql` creates the three new tables. Existing channel, keyword and collection tables are unchanged.

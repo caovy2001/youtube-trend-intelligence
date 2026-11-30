@@ -1,0 +1,1 @@
+package com.example.youtubetrend.opportunity.model;public enum ReviewStatus{PENDING,APPROVED,REJECTED}

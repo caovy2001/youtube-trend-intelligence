@@ -1,0 +1,3 @@
+package com.example.youtubetrend.analysis.repository;
+import com.example.youtubetrend.analysis.model.VideoAnalysis; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*;
+public interface VideoAnalysisRepository extends JpaRepository<VideoAnalysis,UUID>{ List<VideoAnalysis> findByCollectionRunIdOrderByCreatedAtDesc(UUID runId); boolean existsByCollectedVideoId(UUID videoId); Optional<VideoAnalysis> findByCollectedVideoId(UUID videoId); }

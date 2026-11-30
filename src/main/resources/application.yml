@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: youtube-trend-intelligence
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/youtube_trend}
+    username: ${DB_USERNAME:youtube}
+    password: ${DB_PASSWORD:youtube}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+server:
+  port: ${PORT:8080}
+app:
+  keyword:
+    provider: ${KEYWORD_PROVIDER:rule-based}
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4.1-mini}
+
+  youtube:
+    api-key: ${YOUTUBE_API_KEY:}
+    base-url: ${YOUTUBE_API_BASE_URL:https://www.googleapis.com/youtube/v3}
+    max-rounds: ${YOUTUBE_MAX_ROUNDS:3}
+    keywords-per-round: ${YOUTUBE_KEYWORDS_PER_ROUND:10}
+    max-results-per-keyword: ${YOUTUBE_MAX_RESULTS_PER_KEYWORD:10}
+    minimum-views: ${YOUTUBE_MINIMUM_VIEWS:100}
+    minimum-age-days: ${YOUTUBE_MINIMUM_AGE_DAYS:1}
+    maximum-age-days: ${YOUTUBE_MAXIMUM_AGE_DAYS:365}
+    minimum-opportunity-score: ${YOUTUBE_MINIMUM_OPPORTUNITY_SCORE:10.0}
+  analysis:
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${OPENAI_API_KEY:}
+    model: ${OPENAI_MODEL:gpt-4.1-mini}
