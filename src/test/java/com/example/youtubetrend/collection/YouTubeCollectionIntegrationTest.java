@@ -69,7 +69,7 @@ class YouTubeCollectionIntegrationTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         UUID runId = UUID.fromString(response.getBody().get("id").toString());
-        assertEquals("COMPLETED", response.getBody().get("status"));
+        assertEquals("COMPLETED", response.getBody().get("status"), "Collection failure: " + response.getBody().get("failureReason"));
         assertEquals(1, response.getBody().get("roundsExecuted"));
         assertEquals(5, response.getBody().get("keywordsSearched"));
         assertEquals(2, response.getBody().get("videosFound"));
@@ -103,7 +103,7 @@ class YouTubeCollectionIntegrationTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals("NO_RESULT", response.getBody().get("status"));
+        assertEquals("NO_RESULT", response.getBody().get("status"), "Collection failure: " + response.getBody().get("failureReason"));
         assertEquals(0, response.getBody().get("keywordsSearched"));
         assertEquals(0, response.getBody().get("videosFound"));
         assertEquals(1, runs.count());
@@ -124,7 +124,7 @@ class YouTubeCollectionIntegrationTest {
             "/api/channels/" + channelId + "/collection-runs", null, Map.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals("LOW_QUALITY", response.getBody().get("status"));
+        assertEquals("LOW_QUALITY", response.getBody().get("status"), "Collection failure: " + response.getBody().get("failureReason"));
         assertEquals(1, response.getBody().get("videosFound"));
         assertEquals(0, response.getBody().get("videosQualified"));
         assertTrue(videos.findAll().isEmpty());
