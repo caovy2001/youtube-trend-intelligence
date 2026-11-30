@@ -1,0 +1,109 @@
+name: QA - Build, Tests and PostgreSQL Smoke Test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-smoke:
+    name: Java 26 / Gradle / PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: youtube_trend
+          POSTGRES_USER: youtube
+          POSTGRES_PASSWORD: youtube
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U youtube -d youtube_trend"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/youtube_trend
+      DB_USERNAME: youtube
+      DB_PASSWORD: youtube
+      KEYWORD_PROVIDER: rule-based
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Java 26
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '26'
+
+      - name: Set up Gradle 9.4.0
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.4.0'
+
+      - name: Show toolchain versions
+        run: |
+          java --version
+          gradle --version
+
+      - name: Compile, test and package
+        run: gradle clean test bootJar --no-daemon
+
+      - name: Start application and verify PostgreSQL-backed API
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gradle bootRun --no-daemon > app-smoke.log 2>&1 &
+          APP_PID=$!
+          cleanup() {
+            kill "$APP_PID" 2>/dev/null || true
+            wait "$APP_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://localhost:8080/api/channels; then
+              echo
+              echo "Application smoke test passed."
+              exit 0
+            fi
+
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+              echo "Application process exited before becoming ready."
+              cat app-smoke.log
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          echo "Application did not become ready within 120 seconds."
+          cat app-smoke.log
+          exit 1
+
+      - name: Upload test and smoke-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-reports
+          path: |
+            build/reports/tests/
+            build/test-results/
+            app-smoke.log
+          if-no-files-found: ignore
+          retention-days: 7
