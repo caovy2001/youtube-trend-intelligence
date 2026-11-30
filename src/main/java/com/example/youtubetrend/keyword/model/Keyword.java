@@ -35,9 +35,12 @@ public class Keyword {
     }
 
     public static String normalize(String value) {
-        String valueWithoutMarks = Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "");
-        return valueWithoutMarks.replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        String lowerCase = value.trim().toLowerCase(Locale.ROOT).replace('đ', 'd');
+        String decomposed = Normalizer.normalize(lowerCase, Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}", "")
+            .replaceAll("[^\\p{L}\\p{N}]+", " ")
+            .replaceAll("\\s+", " ")
+            .trim();
     }
 
     public UUID getId() { return id; }
