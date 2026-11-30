@@ -45,9 +45,14 @@ class KeywordControllerIntegrationTest {
         assertEquals(HttpStatus.CREATED, generated.getStatusCode());
         assertNotNull(generated.getBody());
         assertFalse(generated.getBody().isEmpty());
-        assertTrue(generated.getBody().stream()
-            .map(item -> (Map<?, ?>) item)
-            .anyMatch(item -> "Black Hole".equals(item.get("text"))));
+        boolean containsSeed = false;
+        for (Object item : generated.getBody()) {
+            if (item instanceof Map<?, ?> keyword && "Black Hole".equals(keyword.get("text"))) {
+                containsSeed = true;
+                break;
+            }
+        }
+        assertTrue(containsSeed);
 
         ResponseEntity<List> listed = rest.getForEntity(
             "/api/channels/" + channelId + "/keywords", List.class);
@@ -95,18 +100,18 @@ class KeywordControllerIntegrationTest {
     }
 
     private UUID createChannel() {
-        Map<String, Object> request = Map.of(
-            "name", "Science Channel",
-            "niche", "Science",
-            "description", "Science explainers",
-            "targetAgeMin", 18,
-            "targetAgeMax", 35,
-            "targetLanguage", "English",
-            "targetMarket", "Global",
-            "targetDurationMin", 5,
-            "targetDurationMax", 15,
-            "contentPillars", List.of("Space", "Physics"),
-            "videoFormats", List.of("LONG_FORM", "SHORTS")
+        Map<String, Object> request = Map.ofEntries(
+            Map.entry("name", "Science Channel"),
+            Map.entry("niche", "Science"),
+            Map.entry("description", "Science explainers"),
+            Map.entry("targetAgeMin", 18),
+            Map.entry("targetAgeMax", 35),
+            Map.entry("targetLanguage", "English"),
+            Map.entry("targetMarket", "Global"),
+            Map.entry("targetDurationMin", 5),
+            Map.entry("targetDurationMax", 15),
+            Map.entry("contentPillars", List.of("Space", "Physics")),
+            Map.entry("videoFormats", List.of("LONG_FORM", "SHORTS"))
         );
         ResponseEntity<Map> response = rest.postForEntity("/api/channels", request, Map.class);
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
