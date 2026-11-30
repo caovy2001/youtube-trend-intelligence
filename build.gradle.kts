@@ -15,6 +15,9 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
+    // Import the Spring Boot BOM so managed dependencies receive versions.
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
+
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
