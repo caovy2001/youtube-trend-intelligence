@@ -37,10 +37,11 @@ public class Keyword {
     public static String normalize(String value) {
         String lowerCase = value.trim().toLowerCase(Locale.ROOT).replace('đ', 'd');
         String decomposed = Normalizer.normalize(lowerCase, Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}", "")
+        String normalized = decomposed.replaceAll("\\p{M}", "")
             .replaceAll("[^\\p{L}\\p{N}]+", " ")
             .replaceAll("\\s+", " ")
             .trim();
+        return Normalizer.normalize(normalized, Normalizer.Form.NFC);
     }
 
     public UUID getId() { return id; }
