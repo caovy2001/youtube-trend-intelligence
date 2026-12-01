@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:250MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:251MB}
   application:
     name: youtube-trend-intelligence
   datasource:
@@ -22,6 +26,11 @@ app:
       model: ${OPENAI_MODEL:gpt-4.1-mini}
 
   youtube:
+    oauth:
+      client-id: ${YOUTUBE_OAUTH_CLIENT_ID:}
+      client-secret: ${YOUTUBE_OAUTH_CLIENT_SECRET:}
+      redirect-uri: ${YOUTUBE_OAUTH_REDIRECT_URI:}
+      encryption-key: ${YOUTUBE_TOKEN_ENCRYPTION_KEY:}
     api-key: ${YOUTUBE_API_KEY:}
     base-url: ${YOUTUBE_API_BASE_URL:https://www.googleapis.com/youtube/v3}
     max-rounds: ${YOUTUBE_MAX_ROUNDS:3}
@@ -35,3 +44,36 @@ app:
     base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
     api-key: ${OPENAI_API_KEY:}
     model: ${OPENAI_MODEL:gpt-4.1-mini}
+  script:
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_SCRIPT_MODEL:gpt-4.1-mini}
+
+  media:
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_IMAGE_MODEL:gpt-image-2.5-flare}
+    storage-directory: ${GENERATED_MEDIA_DIRECTORY:./data/generated-media}
+    quality: ${OPENAI_IMAGE_QUALITY:medium}
+
+  stock:
+    pexels:
+      base-url: ${PEXELS_BASE_URL:https://api.pexels.com/v1}
+      api-key: ${PEXELS_API_KEY:}
+    storage-directory: ${STOCK_MEDIA_DIRECTORY:./data/stock-media}
+    max-file-bytes: ${STOCK_MEDIA_MAX_FILE_BYTES:262144000}
+
+  video:
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    storage-directory: ${VIDEO_STORAGE_DIRECTORY:./data/videos}
+    max-audio-bytes: ${VIDEO_MAX_AUDIO_BYTES:52428800}
+
+  creator-media:
+    storage-directory: ${CREATOR_MEDIA_DIRECTORY:./data/creator-media}
+    max-video-bytes: ${CREATOR_MEDIA_MAX_VIDEO_BYTES:262144000}
+    max-audio-bytes: ${CREATOR_MEDIA_MAX_AUDIO_BYTES:52428800}
+  seo:
+    openai:
+      model: ${OPENAI_SEO_MODEL:gpt-4.1-mini}
