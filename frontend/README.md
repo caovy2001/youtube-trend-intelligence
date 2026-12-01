@@ -53,3 +53,8 @@ Media Studio can list creator uploads for the selected asset-plan item, open the
 ### Render and YouTube delivery status
 
 After a successful render, Media Studio stores the returned video project ID and exposes the rendered MP4 download endpoint. The YouTube publishing panel can retrieve the latest publication record, display privacy/status/error details, and link to the uploaded YouTube video when available. Public publishing still requires an explicit confirmation.
+
+
+### SEO package review
+
+Media Studio can load saved SEO packaging versions for an asset plan, review title/description/tags, approve or reject a pending package, and select an approved metadata record for YouTube upload. When a package references a thumbnail media ID, the UI can transfer that ID into the generated-media review control.
