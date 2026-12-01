@@ -8,7 +8,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "video_scripts", uniqueConstraints = @UniqueConstraint(
     name = "uq_script_opportunity_format_version",
-    columnNames = {"opportunity_id", "video_format", "version"}
+    columnNames = {"opportunity_id", "video_format", "script_version"}
 ))
 public class VideoScript {
     @Id private UUID id;
@@ -17,7 +17,7 @@ public class VideoScript {
     @Column(name = "analysis_id", nullable = false) private UUID analysisId;
     @Column(name = "collected_video_id", nullable = false) private UUID collectedVideoId;
     @Enumerated(EnumType.STRING) @Column(name = "video_format", nullable = false, length = 30) private VideoFormat format;
-    @Column(nullable = false) private int version;
+    @Column(name = "script_version", nullable = false) private int version;
     @Column(name = "target_duration_seconds", nullable = false) private int targetDurationSeconds;
     @Column(nullable = false, length = 300) private String title;
     @Column(nullable = false, length = 2000) private String hook;
