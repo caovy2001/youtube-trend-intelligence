@@ -7,6 +7,11 @@ import com.example.youtubetrend.media.repository.GeneratedMediaRepository;
 import com.example.youtubetrend.media.repository.VideoPackagingRepository;
 import com.example.youtubetrend.media.service.GeneratedSeoMetadata;
 import com.example.youtubetrend.media.service.SeoGenerationProvider;
+import com.example.youtubetrend.media.service.ImageGenerationProvider;
+import com.example.youtubetrend.media.service.GeneratedImage;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayOutputStream;
 import com.example.youtubetrend.script.model.VideoScript;
 import com.example.youtubetrend.script.repository.VideoScriptRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +43,7 @@ class VideoPackagingIntegrationTest {
     @Autowired private GeneratedMediaRepository media;
     @Autowired private VideoPackagingRepository packaging;
     @MockitoBean private SeoGenerationProvider provider;
+    @MockitoBean private ImageGenerationProvider imageProvider;
 
     @BeforeEach void resetData(){
         packaging.deleteAll();media.deleteAll();plans.deleteAll();scripts.deleteAll();reset(provider);
@@ -72,6 +78,25 @@ class VideoPackagingIntegrationTest {
         assertEquals(1,first.getBody().get("version"));
         assertEquals(2,second.getBody().get("version"));
         assertNotEquals(first.getBody().get("id"),second.getBody().get("id"));
+    }
+
+
+    @Test void generatesReviewableYoutubeThumbnailAt1280By720() throws Exception {
+        AssetPlan plan=savePlan();
+        BufferedImage source=new BufferedImage(1536,1024,BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();ImageIO.write(source,"png",bytes);
+        when(imageProvider.modelName()).thenReturn("gpt-image-test");
+        when(imageProvider.generate(anyString(),eq("1536x1024"),eq("medium")))
+            .thenReturn(new GeneratedImage(bytes.toByteArray(),"image/png"));
+        ResponseEntity<Map> response=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/thumbnail",
+            Map.of("prompt","A striking visual about AI productivity"),Map.class);
+        assertEquals(HttpStatus.CREATED,response.getStatusCode());
+        assertEquals("THUMBNAIL",response.getBody().get("mediaType"));
+        assertEquals("PENDING",response.getBody().get("reviewStatus"));
+        String mediaId=response.getBody().get("id").toString();
+        ResponseEntity<byte[]> content=rest.getForEntity("/api/generated-media/"+mediaId+"/content",byte[].class);
+        BufferedImage thumbnail=ImageIO.read(new java.io.ByteArrayInputStream(content.getBody()));
+        assertEquals(1280,thumbnail.getWidth());assertEquals(720,thumbnail.getHeight());
     }
 
     private AssetPlan savePlan(){
