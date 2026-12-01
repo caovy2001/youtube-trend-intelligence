@@ -351,3 +351,43 @@ curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/seo
 ```
 
 The OpenAI text model creates a title (maximum 100 characters), description, tags (maximum 500 combined characters), hashtags and a pinned-comment suggestion. Metadata is versioned and starts in `PENDING`; approve or reject it with `POST /api/video-packaging/{metadataId}/review`. The metadata response links the latest approved thumbnail when one exists. Previous versions are preserved. Configure `OPENAI_SEO_MODEL` (default `gpt-4.1-mini`). All generation uses the OpenAI API only; there is no provider fallback or automatic YouTube publishing.
+
+
+### YouTube OAuth & Publishing
+
+Enable **YouTube Data API v3** in Google Cloud and create an OAuth 2.0 Web application client. Add the exact callback URL configured below to the OAuth client's authorized redirect URIs. The app requests only the `youtube.upload` scope and stores the refresh token encrypted with AES-256-GCM.
+
+Required environment variables:
+
+- `YOUTUBE_OAUTH_CLIENT_ID`
+- `YOUTUBE_OAUTH_CLIENT_SECRET`
+- `YOUTUBE_OAUTH_REDIRECT_URI` (for example, `https://your-domain.example/api/youtube/oauth/callback`)
+- `YOUTUBE_TOKEN_ENCRYPTION_KEY`: base64-encoded 32-byte key. Generate one with `openssl rand -base64 32`.
+
+Connect the channel:
+
+```bash
+curl -X POST http://localhost:8080/api/youtube/oauth/authorize
+```
+
+Open the returned `authorizationUrl` in a browser and approve access. Google redirects to `/api/youtube/oauth/callback`; the one-time state expires after 10 minutes. Check connection status with `GET /api/youtube/connection`.
+
+Upload only after the rendered video, SEO metadata and thumbnail have all been approved:
+
+```bash
+curl -X POST http://localhost:8080/api/youtube/video-projects/{projectId}/upload \
+  -H "Content-Type: application/json" \
+  -d '{"metadataId":"{approvedMetadataId}","privacyStatus":"PRIVATE"}'
+```
+
+The initial upload supports `PRIVATE` or `UNLISTED`, then sets the approved thumbnail. Upload state and the resulting YouTube video ID/URL are stored; repeated requests for an already uploaded project return the existing result instead of creating another video. If video upload succeeds but thumbnail upload fails, the stored video ID is retained so the thumbnail step can be retried without uploading a duplicate video. A failed upload with no known video ID is intentionally blocked from blind retries.
+
+Public publishing is a separate, explicit action and requires `confirmPublic: true`:
+
+```bash
+curl -X POST http://localhost:8080/api/youtube/video-projects/{projectId}/publish-public \
+  -H "Content-Type: application/json" \
+  -d '{"metadataId":"{approvedMetadataId}","confirmPublic":true}'
+```
+
+Get the stored result with `GET /api/youtube/video-projects/{projectId}/publication`. The application does not publish automatically.
