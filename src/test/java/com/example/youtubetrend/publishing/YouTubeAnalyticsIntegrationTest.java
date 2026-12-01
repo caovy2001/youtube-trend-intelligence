@@ -76,6 +76,8 @@ class YouTubeAnalyticsIntegrationTest {
 
     @Test void rejectsDateRangeThatIncludesUnprocessedDays() {
         VideoProject project=projects.save(new VideoProject(UUID.randomUUID()));
+        YouTubePublication publication=new YouTubePublication(project.getId(),UUID.randomUUID(),"UNLISTED");
+        publication.videoUploaded("video-123");publication.uploaded("video-123");publications.save(publication);
         ResponseEntity<Map> response=rest.postForEntity("/api/youtube/video-projects/"+project.getId()
             +"/analytics/refresh?startDate="+LocalDate.now().minusDays(5)+"&endDate="+LocalDate.now(),null,Map.class);
         assertEquals(HttpStatus.BAD_REQUEST,response.getStatusCode());
