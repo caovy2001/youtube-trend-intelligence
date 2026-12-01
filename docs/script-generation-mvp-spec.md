@@ -1,6 +1,6 @@
 # Script Generation — MVP Specification
 
-**Status:** Proposed scope for the next implementation phase  
+**Status:** Implemented in the MVP  
 **Depends on:** Channel Configuration, Keyword Engine, YouTube Collection, AI Analysis, Topic Scoring, Content Opportunity List, and Human Approval.
 
 ## Goal
@@ -44,7 +44,7 @@ For `LONG_FORM`, use the channel's configured target-duration range as the defau
 
 ## Proposed API contract
 
-These endpoints are a proposal for the MVP and should be implemented only after the scope is accepted:
+Implemented API endpoints:
 
 - `POST /api/opportunities/{opportunityId}/scripts` — generate a new draft version.
 - `GET /api/opportunities/{opportunityId}/scripts` — list versions, newest first.
@@ -78,11 +78,12 @@ Keep previous versions immutable. A regeneration creates a new version.
 9. No API automatically publishes a script or starts asset/video production.
 10. Integration tests cover the approval gate, both formats, persistence, versioning, and error paths.
 
-## Decisions still needed before implementation
+## MVP decisions
 
-- Whether the first release must support both formats immediately, or launch with long-form first.
-- Whether the OpenAI-compatible provider is mandatory for generation, or whether a clearly labeled template fallback is acceptable when no API key is configured.
-- The default Shorts duration and whether users can override it.
-- Whether users need an edit/update endpoint in the first release, or whether versioned regeneration is sufficient.
+- Both `LONG_FORM` and `SHORTS` are supported from the first release.
+- OpenAI API is mandatory. `OPENAI_API_KEY` is required when generation is requested; there is no template fallback.
+- Shorts defaults to 60 seconds and accepts 15–180 seconds. Long-form defaults to the channel's configured minimum and accepts overrides within the configured duration range.
+- No edit endpoint is included. Regeneration creates a new immutable version.
+- `OPENAI_SCRIPT_MODEL` defaults to `gpt-4.1-mini`; `OPENAI_BASE_URL` can point to an OpenAI-compatible gateway.
 
-These are intentionally left open rather than silently hard-coded.
+The implementation persists structured sections and research notes as JSON, records the OpenAI model/provider, and exposes a metadata-only evidence notice with each response.
