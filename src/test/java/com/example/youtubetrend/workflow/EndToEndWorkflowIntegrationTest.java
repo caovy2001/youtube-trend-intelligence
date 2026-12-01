@@ -1,0 +1,186 @@
+package com.example.youtubetrend.workflow;
+
+import com.example.youtubetrend.collection.service.YouTubeApiClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {
+        "spring.datasource.url=jdbc:h2:mem:end-to-end-workflow-qa;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false",
+        "app.keyword.provider=rule-based",
+        "app.youtube.api-key=test-api-key",
+        "app.youtube.keywords-per-round=5",
+        "app.youtube.minimum-views=100",
+        "app.analysis.api-key="
+    }
+)
+@AutoConfigureTestRestTemplate
+class EndToEndWorkflowIntegrationTest {
+    @Autowired private TestRestTemplate rest;
+    @Autowired private ObjectMapper objectMapper;
+
+    @MockitoBean private YouTubeApiClient youtube;
+
+    @Test
+    void shouldRunCompleteWorkflowFromChannelSetupThroughHumanApproval() throws Exception {
+        UUID channelId = createChannel();
+
+        ResponseEntity<List> generatedKeywords = rest.postForEntity(
+            "/api/channels/" + channelId + "/keywords/generate",
+            Map.of("seedKeywords", List.of("space telescope"), "maxResults", 1),
+            List.class
+        );
+        assertEquals(HttpStatus.CREATED, generatedKeywords.getStatusCode());
+        assertNotNull(generatedKeywords.getBody());
+        assertEquals(1, generatedKeywords.getBody().size());
+
+        when(youtube.searchVideoIds(anyString(), eq("VN"), eq("vi")))
+            .thenReturn(List.of("e2e-space-001"));
+        when(youtube.getVideos(anyList())).thenReturn(videoDetails());
+
+        ResponseEntity<Map> collection = rest.postForEntity(
+            "/api/channels/" + channelId + "/collection-runs", null, Map.class
+        );
+        assertEquals(HttpStatus.OK, collection.getStatusCode());
+        assertNotNull(collection.getBody());
+        UUID runId = UUID.fromString(collection.getBody().get("id").toString());
+        assertEquals("COMPLETED", collection.getBody().get("status"),
+            "Collection did not complete: " + collection.getBody().get("failureReason"));
+
+        ResponseEntity<List> collectedVideos = rest.getForEntity(
+            "/api/collection-runs/" + runId + "/videos", List.class
+        );
+        assertEquals(HttpStatus.OK, collectedVideos.getStatusCode());
+        assertEquals(1, collectedVideos.getBody().size());
+        Map<?, ?> collectedVideo = (Map<?, ?>) collectedVideos.getBody().getFirst();
+        assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
+
+        ResponseEntity<List> analysis = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/analysis", null, List.class
+        );
+        assertEquals(HttpStatus.OK, analysis.getStatusCode());
+        assertEquals(1, analysis.getBody().size());
+        Map<?, ?> analyzedVideo = (Map<?, ?>) analysis.getBody().getFirst();
+        assertEquals("RULE_BASED", analyzedVideo.get("analysisProvider"));
+        assertTrue(analyzedVideo.get("evidenceJson").toString()
+            .contains("No transcript analysis was performed"));
+
+        ResponseEntity<List> analysisList = rest.getForEntity(
+            "/api/collection-runs/" + runId + "/analysis", List.class
+        );
+        assertEquals(1, analysisList.getBody().size());
+
+        ResponseEntity<List> scoring = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/topic-scores", null, List.class
+        );
+        assertEquals(HttpStatus.OK, scoring.getStatusCode());
+        assertEquals(1, scoring.getBody().size());
+        Map<?, ?> score = (Map<?, ?>) scoring.getBody().getFirst();
+        double totalScore = ((Number) score.get("totalScore")).doubleValue();
+        assertTrue(totalScore >= 50.0 && totalScore <= 100.0,
+            "Expected a valid opportunity score, got " + totalScore);
+
+        ResponseEntity<List> opportunities = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/opportunities?minScore=50", null, List.class
+        );
+        assertEquals(HttpStatus.OK, opportunities.getStatusCode());
+        assertEquals(1, opportunities.getBody().size());
+        Map<?, ?> opportunity = (Map<?, ?>) opportunities.getBody().getFirst();
+        assertEquals("PENDING", opportunity.get("reviewStatus"));
+        assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
+        UUID opportunityId = UUID.fromString(opportunity.get("id").toString());
+
+        ResponseEntity<List> pending = rest.getForEntity(
+            "/api/channels/" + channelId + "/opportunities?status=PENDING", List.class
+        );
+        assertEquals(1, pending.getBody().size());
+
+        ResponseEntity<Map> approval = rest.postForEntity(
+            "/api/opportunities/" + opportunityId + "/review",
+            Map.of("status", "APPROVED", "note", "End-to-end QA approved"),
+            Map.class
+        );
+        assertEquals(HttpStatus.OK, approval.getStatusCode());
+        assertEquals("APPROVED", approval.getBody().get("reviewStatus"));
+        assertEquals("End-to-end QA approved", approval.getBody().get("reviewNote"));
+        assertNotNull(approval.getBody().get("reviewedAt"));
+
+        ResponseEntity<List> approved = rest.getForEntity(
+            "/api/channels/" + channelId + "/opportunities?status=APPROVED", List.class
+        );
+        assertEquals(1, approved.getBody().size());
+
+        ResponseEntity<List> noLongerPending = rest.getForEntity(
+            "/api/channels/" + channelId + "/opportunities?status=PENDING", List.class
+        );
+        assertTrue(noLongerPending.getBody().isEmpty());
+
+        verify(youtube, times(1)).searchVideoIds("space telescope", "VN", "vi");
+        verify(youtube, times(1)).getVideos(List.of("e2e-space-001"));
+    }
+
+    private UUID createChannel() {
+        Map<String, Object> request = Map.ofEntries(
+            Map.entry("name", "Vietnam Space Science"),
+            Map.entry("niche", "Science"),
+            Map.entry("description", "Vietnamese space and astronomy explainers"),
+            Map.entry("targetAgeMin", 18),
+            Map.entry("targetAgeMax", 35),
+            Map.entry("targetLanguage", "Vietnamese"),
+            Map.entry("targetMarket", "Vietnam"),
+            Map.entry("targetDurationMin", 5),
+            Map.entry("targetDurationMax", 15),
+            Map.entry("contentPillars", List.of("Space", "Astronomy")),
+            Map.entry("videoFormats", List.of("LONG_FORM", "SHORTS"))
+        );
+        ResponseEntity<Map> response = rest.postForEntity("/api/channels", request, Map.class);
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        return UUID.fromString(response.getBody().get("id").toString());
+    }
+
+    private JsonNode videoDetails() throws Exception {
+        OffsetDateTime publishedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(10);
+        Map<String, Object> video = Map.of(
+            "id", "e2e-space-001",
+            "snippet", Map.of(
+                "title", "How Space Telescopes Reveal Distant Galaxies",
+                "description", "A science explainer about space telescopes and distant galaxies.",
+                "channelTitle", "Astronomy Source",
+                "publishedAt", publishedAt.toString(),
+                "thumbnails", Map.of("high", Map.of("url", "https://img.example/e2e-space-001.jpg"))
+            ),
+            "statistics", Map.of(
+                "viewCount", "200000",
+                "likeCount", "15000",
+                "commentCount", "1000"
+            ),
+            "contentDetails", Map.of("duration", "PT8M30S")
+        );
+        return objectMapper.readTree(objectMapper.writeValueAsBytes(Map.of("items", List.of(video))));
+    }
+}
