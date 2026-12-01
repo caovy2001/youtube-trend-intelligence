@@ -309,3 +309,24 @@ The ingestion service accepts HTTPS download URLs hosted on `*.pexels.com`, down
 | `STOCK_MEDIA_MAX_FILE_BYTES` | `262144000` | Maximum downloaded file size (250 MiB) |
 
 Mount the storage directory on persistent storage in production. The current MVP accepts `video/mp4` only; other formats are rejected.
+
+
+### Video Production (FFmpeg)
+
+Once every visual item has an approved generated image or an approved, downloaded Pexels clip, render the asset plan into an MP4 timeline:
+
+```bash
+curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/render
+```
+
+Optional creator-recorded voiceover can be uploaded first:
+
+```bash
+curl -X POST -F "file=@voiceover.mp3" http://localhost:8080/api/asset-plans/{assetPlanId}/voiceover
+```
+
+The renderer orders visual items by sequence, creates clips at their planned durations, normalizes output to 1920x1080 (LONG_FORM) or 1080x1920 (SHORTS), concatenates them, and muxes optional voiceover audio. Audio is padded if shorter than the visual timeline. The rendered MP4 is retrieved from `GET /api/video-projects/{projectId}/content`.
+
+Install FFmpeg on the application host and configure `FFMPEG_PATH` if it is not on PATH. Configure `VIDEO_STORAGE_DIRECTORY` for persistent output storage. Voiceover uploads are limited to 50 MiB by default; `VIDEO_MAX_AUDIO_BYTES` changes this limit. MP3, WAV, M4A and AAC are accepted.
+
+Every visual must be approved before rendering. B-roll must also have been downloaded by the Stock Media Ingestion step. Screen recordings and unsupported asset categories are rejected until their ingestion workflows exist. This MVP renders a single continuous timeline; transitions, captions, background music mixing and multi-track editing are future increments.
