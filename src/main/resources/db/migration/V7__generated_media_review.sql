@@ -1,0 +1,4 @@
+ALTER TABLE generated_media
+    ADD COLUMN review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    ADD COLUMN review_note TEXT,
+    ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE;

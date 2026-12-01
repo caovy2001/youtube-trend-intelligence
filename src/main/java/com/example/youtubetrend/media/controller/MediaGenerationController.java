@@ -28,6 +28,13 @@ public class MediaGenerationController {
     @GetMapping("/generated-media/{mediaId}")
     public GeneratedMediaResponse get(@PathVariable UUID mediaId) { return service.get(mediaId); }
 
+    @PostMapping("/generated-media/{mediaId}/review")
+    public GeneratedMediaResponse review(@PathVariable UUID mediaId, @RequestBody ReviewRequest request) {
+        return service.review(mediaId, request.status(), request.note());
+    }
+
+    public record ReviewRequest(String status, String note) {}
+
     @GetMapping("/generated-media/{mediaId}/content")
     public ResponseEntity<byte[]> content(@PathVariable UUID mediaId) {
         StoredImage image = service.content(mediaId);

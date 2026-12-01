@@ -86,6 +86,14 @@ public class MediaGenerationService {
             .orElseThrow(() -> new IllegalArgumentException("Generated media not found")));
     }
 
+    @Transactional
+    public GeneratedMediaResponse review(UUID id, String status, String note) {
+        GeneratedMedia record = media.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Generated media not found"));
+        record.review(status, note);
+        return GeneratedMediaResponse.from(record);
+    }
+
     @Transactional(readOnly = true)
     public StoredImage content(UUID id) {
         GeneratedMedia record = media.findById(id)

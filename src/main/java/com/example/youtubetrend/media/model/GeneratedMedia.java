@@ -19,6 +19,9 @@ public class GeneratedMedia {
     @Column(name = "provider_model", nullable = false, length = 120) private String model;
     @Column(nullable = false, length = 30) private String quality;
     @Column(name = "image_size", nullable = false, length = 30) private String imageSize;
+    @Column(name = "review_status", nullable = false, length = 20) private String reviewStatus;
+    @Column(name = "review_note", columnDefinition = "text") private String reviewNote;
+    @Column(name = "reviewed_at") private OffsetDateTime reviewedAt;
     @Column(name = "created_at", nullable = false) private OffsetDateTime createdAt;
 
     protected GeneratedMedia() {}
@@ -38,6 +41,7 @@ public class GeneratedMedia {
         this.model = model;
         this.quality = quality;
         this.imageSize = imageSize;
+        this.reviewStatus = "PENDING";
         this.createdAt = OffsetDateTime.now();
     }
 
@@ -53,5 +57,16 @@ public class GeneratedMedia {
     public String getModel() { return model; }
     public String getQuality() { return quality; }
     public String getImageSize() { return imageSize; }
+    public String getReviewStatus() { return reviewStatus; }
+    public String getReviewNote() { return reviewNote; }
+    public OffsetDateTime getReviewedAt() { return reviewedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+
+    public void review(String status, String note) {
+        if (!"PENDING".equals(reviewStatus)) throw new IllegalArgumentException("Generated media has already been reviewed");
+        if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) throw new IllegalArgumentException("Review status must be APPROVED or REJECTED");
+        this.reviewStatus = status;
+        this.reviewNote = note;
+        this.reviewedAt = OffsetDateTime.now();
+    }
 }

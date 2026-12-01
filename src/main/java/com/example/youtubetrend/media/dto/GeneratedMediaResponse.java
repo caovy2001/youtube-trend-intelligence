@@ -14,6 +14,6 @@ public record GeneratedMediaResponse(
             media.getItemSequence(), media.getVersion(), media.getPrompt(), media.getMimeType(),
             media.getByteSize(), media.getProvider(), media.getModel(), media.getQuality(),
             media.getImageSize(), media.getCreatedAt(),
-            "/api/generated-media/" + media.getId() + "/content", "DRAFT_REQUIRES_HUMAN_REVIEW");
+            "/api/generated-media/" + media.getId() + "/content", media.getReviewStatus());
     }
 }

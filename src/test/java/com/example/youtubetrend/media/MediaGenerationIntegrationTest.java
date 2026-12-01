@@ -55,13 +55,23 @@ class MediaGenerationIntegrationTest {
             "/api/asset-plans/" + plan.getId() + "/items/1/generations", null, Map.class);
         assertEquals(HttpStatus.CREATED, first.getStatusCode());
         assertEquals(1, first.getBody().get("version"));
-        assertEquals("DRAFT_REQUIRES_HUMAN_REVIEW", first.getBody().get("reviewStatus"));
+        assertEquals("PENDING", first.getBody().get("reviewStatus"));
         String firstId = first.getBody().get("id").toString();
 
         ResponseEntity<byte[]> content = rest.getForEntity(
             "/api/generated-media/" + firstId + "/content", byte[].class);
         assertEquals(HttpStatus.OK, content.getStatusCode());
         assertArrayEquals(image, content.getBody());
+
+        ResponseEntity<Map> approved = rest.postForEntity(
+            "/api/generated-media/" + firstId + "/review",
+            Map.of("status", "APPROVED", "note", "Visual matches the script brief"), Map.class);
+        assertEquals(HttpStatus.OK, approved.getStatusCode());
+        assertEquals("APPROVED", approved.getBody().get("reviewStatus"));
+        ResponseEntity<Map> duplicateReview = rest.postForEntity(
+            "/api/generated-media/" + firstId + "/review",
+            Map.of("status", "REJECTED", "note", "Changed my mind"), Map.class);
+        assertEquals(HttpStatus.BAD_REQUEST, duplicateReview.getStatusCode());
 
         ResponseEntity<Map> second = rest.postForEntity(
             "/api/asset-plans/" + plan.getId() + "/items/1/generations", null, Map.class);

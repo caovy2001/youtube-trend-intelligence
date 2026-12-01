@@ -11,7 +11,9 @@ A modular monolith implementing the first eight planned modules:
 7. **Human Approval** – explicitly approve or reject opportunities before production.
 8. **Script Generation** – create versioned OpenAI-powered drafts from approved opportunities.
 
-9. **Asset Planning** – create versioned, section-linked visual/audio production briefs from saved scripts.\n\nLater modules: media generation, video production, thumbnail/SEO and publishing.
+9. **Asset Planning** – create versioned, section-linked visual/audio production briefs from saved scripts.
+
+Later modules: media generation, video production, thumbnail/SEO and publishing.
 
 ## Requirements
 
@@ -253,7 +255,8 @@ For a collection run, execute these steps in order:
 2. `POST /api/collection-runs/{runId}/topic-scores`
 3. `POST /api/collection-runs/{runId}/opportunities?minScore=50`
 4. `GET /api/channels/{channelId}/opportunities?status=PENDING`, then review selected items.
-5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.\n6. Call `POST /api/scripts/{scriptId}/asset-plans` to create the visual production brief.
+5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.
+6. Call `POST /api/scripts/{scriptId}/asset-plans` to create the visual production brief.
 
 Migration `V3__ai_analysis_scoring_opportunities.sql` creates the analysis/scoring/opportunity tables. Migration `V4__script_generation.sql` creates versioned script storage. Migration `V5__asset_planning.sql` creates versioned asset-plan storage.
 
@@ -266,5 +269,6 @@ Generate an image for an eligible asset-plan item explicitly (this operation can
 - `GET /api/asset-plans/{assetPlanId}/generations`
 - `GET /api/generated-media/{mediaId}`
 - `GET /api/generated-media/{mediaId}/content`
+- `POST /api/generated-media/{mediaId}/review` with `{"status":"APPROVED"|"REJECTED","note":"..."}`
 
 Configure `OPENAI_API_KEY`, optional `OPENAI_IMAGE_MODEL` (default `gpt-image-2.5-flare`), `OPENAI_IMAGE_QUALITY` (default `medium`), and `GENERATED_MEDIA_DIRECTORY` (default `./data/generated-media`). Mount that directory on persistent storage in production. Image generation has no fallback and is never triggered by asset-plan creation. Generated files are drafts and require human review.
