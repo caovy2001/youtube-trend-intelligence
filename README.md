@@ -228,6 +228,23 @@ Other endpoints:
 
 Only `APPROVED` opportunities can generate scripts. Rejected and pending opportunities are blocked. Each generation creates a new version per opportunity and format; prior versions are preserved. Responses include source-video, opportunity and analysis references, model metadata, research notes and a warning that the source video/transcript was not reviewed. Scripts are drafts only: this API does not create assets or publish videos.
 
+## 9. Asset Planning
+
+Create a production brief from a saved script version:
+
+```bash
+curl -X POST http://localhost:8080/api/scripts/{scriptId}/asset-plans
+```
+
+Retrieve plan versions and one plan:
+
+```bash
+curl http://localhost:8080/api/scripts/{scriptId}/asset-plans
+curl http://localhost:8080/api/asset-plans/{assetPlanId}
+```
+
+Each plan contains ordered, section-linked asset briefs with category, visual description, production prompt, approximate timeline, suggested duration, aspect ratio, production method, rights notes and research verification notes. LONG_FORM uses 16:9; SHORTS uses 9:16. Regeneration creates a new immutable plan version. This module creates briefs only: it does not generate, download, or license media.
+
 ### Pipeline order
 
 For a collection run, execute these steps in order:
@@ -236,6 +253,6 @@ For a collection run, execute these steps in order:
 2. `POST /api/collection-runs/{runId}/topic-scores`
 3. `POST /api/collection-runs/{runId}/opportunities?minScore=50`
 4. `GET /api/channels/{channelId}/opportunities?status=PENDING`, then review selected items.
-5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.
+5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.\n6. Call `POST /api/scripts/{scriptId}/asset-plans` to create the visual production brief.
 
-Migration `V3__ai_analysis_scoring_opportunities.sql` creates the analysis/scoring/opportunity tables. Migration `V4__script_generation.sql` creates versioned script storage.
+Migration `V3__ai_analysis_scoring_opportunities.sql` creates the analysis/scoring/opportunity tables. Migration `V4__script_generation.sql` creates versioned script storage. Migration `V5__asset_planning.sql` creates versioned asset-plan storage.
