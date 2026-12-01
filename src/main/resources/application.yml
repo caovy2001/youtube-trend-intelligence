@@ -48,3 +48,8 @@ app:
       model: ${OPENAI_IMAGE_MODEL:gpt-image-2.5-flare}
     storage-directory: ${GENERATED_MEDIA_DIRECTORY:./data/generated-media}
     quality: ${OPENAI_IMAGE_QUALITY:medium}
+
+  stock:
+    pexels:
+      base-url: ${PEXELS_BASE_URL:https://api.pexels.com/v1}
+      api-key: ${PEXELS_API_KEY:}
