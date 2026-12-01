@@ -84,7 +84,7 @@ class YouTubePublishingIntegrationTest {
         assertEquals("https://www.youtube.com/watch?v=youtube-123",response.getBody().get("youtubeUrl"));
         verify(client).setThumbnail("access-token","youtube-123",Path.of("./build/test-youtube-media/thumbnail.png").toAbsolutePath().normalize());
         ResponseEntity<Map> second=rest.postForEntity("/api/youtube/video-projects/"+projectId+"/upload",
-            Map.of("metadataId",metadata.findAll().getFirst().getId().toString(),"privacyStatus":"UNLISTED"),Map.class);
+            Map.of("metadataId",metadata.findAll().getFirst().getId().toString(),"privacyStatus","UNLISTED"),Map.class);
         assertEquals(HttpStatus.CREATED,second.getStatusCode());
         verify(client,times(1)).uploadVideo(anyString(),anyString(),anyString(),anyList(),anyString(),any(Path.class));
     }
@@ -94,7 +94,7 @@ class YouTubePublishingIntegrationTest {
         VideoPackaging draft=metadata.findAll().getFirst();
         draft.review("REJECTED","Not accurate");metadata.save(draft);
         ResponseEntity<Map> denied=rest.postForEntity("/api/youtube/video-projects/"+projectId+"/upload",
-            Map.of("metadataId",draft.getId().toString(),"privacyStatus":"PRIVATE"),Map.class);
+            Map.of("metadataId",draft.getId().toString(),"privacyStatus","PRIVATE"),Map.class);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,denied.getStatusCode());
         ResponseEntity<Map> publicDenied=rest.postForEntity("/api/youtube/video-projects/"+projectId+"/publish-public",
             Map.of("metadataId",draft.getId().toString(),"confirmPublic",false),Map.class);
