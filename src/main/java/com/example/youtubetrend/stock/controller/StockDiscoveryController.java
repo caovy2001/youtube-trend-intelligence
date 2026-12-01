@@ -1,7 +1,9 @@
 package com.example.youtubetrend.stock.controller;
 
+import com.example.youtubetrend.stock.dto.StockIngestionResponse;
 import com.example.youtubetrend.stock.dto.StockSelectionResponse;
 import com.example.youtubetrend.stock.service.StockDiscoveryService;
+import com.example.youtubetrend.stock.service.StockMediaIngestionService;
 import com.example.youtubetrend.stock.service.StockVideoCandidate;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -12,7 +14,10 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class StockDiscoveryController {
     private final StockDiscoveryService service;
-    public StockDiscoveryController(StockDiscoveryService service){this.service=service;}
+    private final StockMediaIngestionService ingestion;
+    public StockDiscoveryController(StockDiscoveryService service, StockMediaIngestionService ingestion){
+        this.service=service; this.ingestion=ingestion;
+    }
 
     @GetMapping("/asset-plans/{planId}/items/{sequence}/stock-videos")
     public List<StockVideoCandidate> search(@PathVariable UUID planId,@PathVariable int sequence,
@@ -35,6 +40,10 @@ public class StockDiscoveryController {
     public StockSelectionResponse review(@PathVariable UUID selectionId,@RequestBody ReviewRequest request){
         return service.review(selectionId,request.status(),request.note());
     }
+
+    @PostMapping("/stock-selections/{selectionId}/download")
+    public StockIngestionResponse download(@PathVariable UUID selectionId){return ingestion.download(selectionId);}
+
     public record SelectRequest(long videoId,long fileId){}
     public record ReviewRequest(String status,String note){}
 }
