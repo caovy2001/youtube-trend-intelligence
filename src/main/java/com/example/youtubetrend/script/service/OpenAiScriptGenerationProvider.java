@@ -17,7 +17,8 @@ import java.util.*;
 public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider {
     private final RestClient client;
     private final ObjectMapper mapper;
-    private final String model;\n    private final String apiKey;
+    private final String model;
+    private final String apiKey;
 
     public OpenAiScriptGenerationProvider(
         @Value("${app.script.openai.base-url:https://api.openai.com/v1}") String baseUrl,
@@ -25,11 +26,9 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
         @Value("${app.script.openai.model:gpt-4.1-mini}") String model,
         ObjectMapper mapper
     ) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required for Script Generation");
-        }
+        this.apiKey = apiKey;
         this.client = RestClient.builder().baseUrl(baseUrl)
-            .defaultHeader("Authorization", "Bearer " + apiKey).build();
+            .defaultHeader("Authorization", "Bearer " + (apiKey == null ? "" : apiKey)).build();
         this.mapper = mapper;
         this.model = model;
     }
@@ -38,7 +37,10 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
     public GeneratedScript generate(Channel channel, ContentOpportunity opportunity,
                                     VideoAnalysis analysis, CollectedVideo source,
                                     VideoFormat format, int durationSeconds, String tone) {
-        if (apiKey == null || apiKey.isBlank()) {\n            throw new IllegalStateException("OPENAI_API_KEY is required for Script Generation");\n        }\n        String formatGuidance = format == VideoFormat.LONG_FORM
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("OPENAI_API_KEY is required for Script Generation");
+        }
+        String formatGuidance = format == VideoFormat.LONG_FORM
             ? "Create a structured long-form narration with several substantial sections."
             : "Create a concise Shorts script: immediate hook, fast pacing, one clear idea, and concise ending.";
         String prompt = """
@@ -73,13 +75,13 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
                         Map.of("role", "user", "content", prompt))))
                 .retrieve().body(String.class);
             JsonNode root = mapper.readTree(raw);
-            String content = root.path("choices").path(0).path("message").path("content").asText();
-            JsonNode json = mapper.readTree(content);
+            String response = root.path("choices").path(0).path("message").path("content").asText();
+            JsonNode json = mapper.readTree(response);
             List<GeneratedScript.Section> sections = new ArrayList<>();
             for (JsonNode item : json.path("sections")) {
-                sections.add(new GeneratedScript.Section(
-                    required(item, "heading"), required(item, "narration"),
-                    required(item, "visualNotes"), item.path("transition").asText("")));
+                sections.add(new GeneratedScript.Section(required(item, "heading"),
+                    required(item, "narration"), required(item, "visualNotes"),
+                    item.path("transition").asText("")));
             }
             List<String> notes = new ArrayList<>();
             json.path("researchNotes").forEach(note -> notes.add(note.asText()));
