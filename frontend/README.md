@@ -34,6 +34,7 @@ For a same-origin deployment, build with `npm run build` and serve the generated
 - Human approval/rejection of content opportunities
 - Script generation and asset-plan creation
 - Media Studio for AI image generation, Pexels stock discovery, creator uploads, human media review, FFmpeg rendering, SEO/thumbnail generation and explicit YouTube publishing
+- YouTube Analytics dashboard for daily snapshots, reporting-window refresh, feedback generation and report history
 - Analytics setup guidance
 
 AI generation, YouTube collection, Pexels search and publishing still require the corresponding backend credentials. The frontend does not call paid providers directly.
