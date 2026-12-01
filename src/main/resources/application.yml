@@ -19,7 +19,7 @@ server:
   port: ${PORT:8080}
 app:
   keyword:
-    provider: ${KEYWORD_PROVIDER:rule-based}
+    provider: ${KEYWORD_PROVIDER:openai}
     openai:
       base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
       api-key: ${OPENAI_API_KEY:}

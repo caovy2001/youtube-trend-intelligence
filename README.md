@@ -1,6 +1,6 @@
 # YouTube Trend Intelligence – Spring Boot MVP
 
-A modular monolith implementing the first eight planned modules:
+A modular monolith covering research, content planning, media production, publishing and analytics feedback:
 
 1. **Channel Configuration** – create, read, update and delete channel profiles.
 2. **Keyword Engine** – expand, classify, deduplicate and persist research keywords.
@@ -13,9 +13,11 @@ A modular monolith implementing the first eight planned modules:
 
 9. **Asset Planning** – create versioned, section-linked visual/audio production briefs from saved scripts.
 
-Later modules: media generation, video production, thumbnail/SEO and publishing.
+The implemented workflow continues through generated and creator-uploaded media, human review, FFmpeg video production, thumbnail/SEO, explicit YouTube publishing, analytics collection and evidence-based feedback.
 
 ## Requirements
+
+- Set `OPENAI_API_KEY` for keyword generation, AI analysis and script generation. Image generation also uses this key and is only called by an explicit API request.
 
 - JDK 26
 - Docker + Docker Compose
@@ -30,10 +32,9 @@ gradle bootRun
 
 API base URL: `http://localhost:8080`.
 
-Default keyword provider is `rule-based`, so no API key is needed. To enable the OpenAI-compatible provider:
+OpenAI is the default provider for keyword generation and AI analysis. Set `OPENAI_API_KEY` before invoking AI-backed endpoints. There is no automatic rule-based fallback: missing credentials, provider errors or invalid responses fail explicitly. An OpenAI-compatible gateway can be configured with `OPENAI_BASE_URL`.
 
 ```bash
-export KEYWORD_PROVIDER=openai
 export OPENAI_API_KEY=your-api-key
 export OPENAI_MODEL=gpt-4.1-mini
 gradle bootRun
@@ -91,8 +92,7 @@ The current providers intentionally do not mark suggestions as `TRENDING`. A key
 
 - Channel settings are persisted and can be reused by later modules.
 - Keyword generation is abstracted behind `KeywordExpansionProvider`.
-- The default provider creates deterministic starter suggestions for local testing.
-- The OpenAI-compatible provider can be enabled using environment variables.
+- OpenAI is selected by default; a rule-based keyword provider can only be selected explicitly with `KEYWORD_PROVIDER=rule-based` for isolated test or development scenarios. It is never selected automatically after an OpenAI error.
 - Keyword deduplication is enforced in application logic and by a database unique constraint.
 - API keys should be stored in environment variables, never committed to source control.
 
@@ -150,13 +150,15 @@ The default YouTube API project quota allows 100 `search.list` calls per day. A 
 
 ## 4. AI Analysis
 
+AI analysis uses the OpenAI API by default and does not silently downgrade to heuristic analysis. If OpenAI is unavailable, the request fails and can be retried after the credential or provider issue is fixed.
+
 Analyze all videos in a collection run:
 
 ```bash
 curl -X POST http://localhost:8080/api/collection-runs/{runId}/analysis
 ```
 
-The module produces a topic, summary, audience fit, hook, content angle and format suggestion for each collected video. Configure `OPENAI_API_KEY` to use the OpenAI-compatible provider. Without a key, a deterministic rule-based fallback is used. If the AI provider fails for an individual video, that video also falls back instead of failing the entire run.
+The module produces a topic, summary, audience fit, hook, content angle and format suggestion for each collected video using OpenAI. Configure `OPENAI_API_KEY` before invoking analysis. Missing credentials, request failures or malformed model responses stop the analysis request with a clear error; no rule-based fallback is used.
 
 Important: this module analyzes **video metadata** (title, description, channel context and public statistics), not the actual video or its transcript. AI-generated interpretations must be verified before production.
 
@@ -449,3 +451,8 @@ curl http://localhost:8080/api/youtube/video-projects/{projectId}/feedback/histo
 The report compares the latest seven reporting days with the preceding seven days. It summarizes view momentum, engagement rate, average view duration, and net subscriber change, then produces evidence-linked recommendations. Each window needs at least three reporting days for a `READY` report; otherwise the report is marked `INSUFFICIENT_DATA`. Reports are versioned and advisory only.
 
 Important measurement limits: average view duration divided by planned script duration is a viewing-duration proxy, not an actual audience-retention curve. Organic impressions and thumbnail CTR are not collected, so the report does not attribute reach changes to a title or thumbnail. Feedback generation uses stored snapshots only; it makes no YouTube or OpenAI API calls and never changes scripts, packaging or publication settings automatically. See [the feedback-loop specification](docs/youtube-analytics-feedback-loop.md).
+
+
+## End-to-End QA
+
+The automated end-to-end workflow test covers channel setup through approved media and rendered-video retrieval. OpenAI, YouTube and FFmpeg integrations are mocked in CI to avoid paid API calls and external side effects. Publishing, OAuth, Analytics and feedback have dedicated integration tests; live YouTube account verification remains an operator-controlled step. See [End-to-End Functional QA](docs/end-to-end-functional-qa.md).
