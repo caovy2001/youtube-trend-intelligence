@@ -89,6 +89,12 @@ public class CreatorMediaService {
             .stream().map(CreatorMediaResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
+    public CreatorMediaResponse get(UUID mediaId) {
+        CreatorMedia item = media.findById(mediaId).orElseThrow(() -> new IllegalArgumentException("Creator media not found"));
+        return CreatorMediaResponse.from(item);
+    }
+
     @Transactional
     public CreatorMediaResponse review(UUID mediaId, String status, String note) {
         CreatorMedia item = media.findById(mediaId).orElseThrow(() -> new IllegalArgumentException("Creator media not found"));
