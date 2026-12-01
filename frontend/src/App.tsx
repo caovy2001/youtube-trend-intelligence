@@ -103,7 +103,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Activity size={21}/></div><div><strong>YT Intelligence</strong><span>CREATOR WORKSPACE</span></div></div>
       <div className="workspace-label">WORKSPACE</div>
-      <div className="channel-picker"><div className="channel-avatar">{selectedChannel?.name?.slice(0,1)||"Y"}</div><div className="channel-meta"><b>{selectedChannel?.name||"No channel yet"}</b><span>{selectedChannel?.niche||"Create a channel to begin"}</span></div><ChevronDown size={15}/></div>
+      <div className="channel-picker"><div className="channel-avatar">{selectedChannel?.name?.slice(0,1)||"Y"}</div><div className="channel-meta"><select aria-label="Select channel" value={channelId} onChange={e=>setChannelId(e.target.value)}><option value="">No channel selected</option>{channels.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select><span>{selectedChannel?.niche||"Create a channel to begin"}</span></div><ChevronDown size={15}/></div>
       <button className="new-channel" onClick={()=>setShowChannel(true)}><Plus size={16}/> New channel</button>
       <div className="workspace-label nav-label">MENU</div>
       <nav>{nav.map(item=><button key={item.id} className={tab===item.id?"nav-item active":"nav-item"} onClick={()=>setTab(item.id)}><item.icon size={18}/><span>{item.label}</span>{item.id==="opportunities"&&opportunities.length>0&&<em>{opportunities.length}</em>}</button>)}</nav>
