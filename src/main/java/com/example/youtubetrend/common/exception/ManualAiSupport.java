@@ -45,8 +45,14 @@ public final class ManualAiSupport {
     public static void completeImage(String id, byte[] bytes) {
         Task task = requireTask(id);
         if (!"IMAGE".equals(task.kind())) throw new IllegalArgumentException("This task requires a text response");
-        if (bytes == null || bytes.length == 0 || bytes.length > MAX_IMAGE_BYTES)
-            throw new IllegalArgumentException("Upload a valid image smaller than 15 MB");
+        if (bytes == null || bytes.length < 8 || bytes.length > MAX_IMAGE_BYTES)
+            throw new IllegalArgumentException("Upload a valid PNG image smaller than 15 MB");
+        byte[] pngSignature = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        for (int i = 0; i < pngSignature.length; i++) {
+            if (bytes[i] != pngSignature[i]) {
+                throw new IllegalArgumentException("Uploaded image must be a PNG file");
+            }
+        }
         try {
             if (ImageIO.read(new ByteArrayInputStream(bytes)) == null)
                 throw new IllegalArgumentException("The uploaded file is not a valid image");
