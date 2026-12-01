@@ -451,3 +451,8 @@ curl http://localhost:8080/api/youtube/video-projects/{projectId}/feedback/histo
 The report compares the latest seven reporting days with the preceding seven days. It summarizes view momentum, engagement rate, average view duration, and net subscriber change, then produces evidence-linked recommendations. Each window needs at least three reporting days for a `READY` report; otherwise the report is marked `INSUFFICIENT_DATA`. Reports are versioned and advisory only.
 
 Important measurement limits: average view duration divided by planned script duration is a viewing-duration proxy, not an actual audience-retention curve. Organic impressions and thumbnail CTR are not collected, so the report does not attribute reach changes to a title or thumbnail. Feedback generation uses stored snapshots only; it makes no YouTube or OpenAI API calls and never changes scripts, packaging or publication settings automatically. See [the feedback-loop specification](docs/youtube-analytics-feedback-loop.md).
+
+
+## End-to-End QA
+
+The automated end-to-end workflow test covers channel setup through approved media and rendered-video retrieval. OpenAI, YouTube and FFmpeg integrations are mocked in CI to avoid paid API calls and external side effects. Publishing, OAuth, Analytics and feedback have dedicated integration tests; live YouTube account verification remains an operator-controlled step. See [End-to-End Functional QA](docs/end-to-end-functional-qa.md).
