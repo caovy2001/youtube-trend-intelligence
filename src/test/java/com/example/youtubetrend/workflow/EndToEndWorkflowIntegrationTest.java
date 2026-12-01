@@ -3,6 +3,9 @@ package com.example.youtubetrend.workflow;
 import com.example.youtubetrend.collection.service.YouTubeApiClient;
 import com.example.youtubetrend.analysis.service.AnalysisDraft;
 import com.example.youtubetrend.analysis.service.VideoAnalysisProvider;
+import com.example.youtubetrend.media.service.GeneratedImage;
+import com.example.youtubetrend.media.service.ImageGenerationProvider;
+import com.example.youtubetrend.video.service.VideoRenderer;
 import com.example.youtubetrend.script.service.GeneratedScript;
 import com.example.youtubetrend.script.service.ScriptGenerationProvider;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,6 +28,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import java.nio.file.Files;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -49,6 +53,8 @@ class EndToEndWorkflowIntegrationTest {
 
     @MockitoBean private YouTubeApiClient youtube;
     @MockitoBean private VideoAnalysisProvider analysisProvider;
+    @MockitoBean private ImageGenerationProvider imageProvider;
+    @MockitoBean private VideoRenderer videoRenderer;
     @MockitoBean private ScriptGenerationProvider scriptProvider;
 
     @Test
@@ -157,7 +163,7 @@ class EndToEndWorkflowIntegrationTest {
         when(scriptProvider.generate(any(), any(), any(), any(), any(), anyInt(), any()))
             .thenReturn(new GeneratedScript("A generated science draft", "What makes this discovery interesting?",
                 List.of(new GeneratedScript.Section("Introduction", "Narration based on saved metadata",
-                    "Use illustrative space footage", "Let's look closer.")),
+                    "Create a diagram of a space telescope", "Let's look closer.")),
                 "Subscribe for more science explainers.", List.of("Verify all factual claims.")));
 
         ResponseEntity<Map> generatedScript = rest.postForEntity(
@@ -172,6 +178,51 @@ class EndToEndWorkflowIntegrationTest {
         assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
         assertTrue(generatedScript.getBody().get("evidenceNotice").toString()
             .contains("source video/transcript was not reviewed"));
+
+        UUID scriptId = UUID.fromString(generatedScript.getBody().get("id").toString());
+        ResponseEntity<Map> assetPlan = rest.postForEntity(
+            "/api/scripts/" + scriptId + "/asset-plans", null, Map.class
+        );
+        assertEquals(HttpStatus.CREATED, assetPlan.getStatusCode());
+        assertEquals("16:9", assetPlan.getBody().get("aspectRatio"));
+        UUID assetPlanId = UUID.fromString(assetPlan.getBody().get("id").toString());
+
+        when(imageProvider.modelName()).thenReturn("mock-image-model");
+        when(imageProvider.generate(anyString(), anyString(), anyString()))
+            .thenReturn(new GeneratedImage(new byte[] {1, 2, 3, 4}, "image/png"));
+        ResponseEntity<Map> generatedMedia = rest.postForEntity(
+            "/api/asset-plans/" + assetPlanId + "/items/1/generations", null, Map.class
+        );
+        assertEquals(HttpStatus.CREATED, generatedMedia.getStatusCode());
+        assertEquals("PENDING", generatedMedia.getBody().get("reviewStatus"));
+        UUID mediaId = UUID.fromString(generatedMedia.getBody().get("id").toString());
+
+        ResponseEntity<Map> mediaApproval = rest.postForEntity(
+            "/api/generated-media/" + mediaId + "/review",
+            Map.of("status", "APPROVED", "note", "E2E approved asset"),
+            Map.class
+        );
+        assertEquals(HttpStatus.OK, mediaApproval.getStatusCode());
+        assertEquals("APPROVED", mediaApproval.getBody().get("reviewStatus"));
+
+        doAnswer(invocation -> {
+            java.nio.file.Path output = invocation.getArgument(3);
+            Files.write(output, new byte[] {0, 0, 0, 24, 102, 116, 121, 112});
+            return null;
+        }).when(videoRenderer).render(anyList(), isNull(), anyString(), any());
+        ResponseEntity<Map> rendered = rest.postForEntity(
+            "/api/asset-plans/" + assetPlanId + "/render", null, Map.class
+        );
+        assertEquals(HttpStatus.CREATED, rendered.getStatusCode());
+        assertEquals("RENDERED", rendered.getBody().get("status"));
+        UUID videoProjectId = UUID.fromString(rendered.getBody().get("id").toString());
+        ResponseEntity<byte[]> renderedContent = rest.getForEntity(
+            "/api/video-projects/" + videoProjectId + "/content", byte[].class
+        );
+        assertEquals(HttpStatus.OK, renderedContent.getStatusCode());
+        assertTrue(renderedContent.getBody().length > 0);
+        verify(imageProvider, times(1)).generate(anyString(), anyString(), anyString());
+        verify(videoRenderer, times(1)).render(anyList(), isNull(), eq("16:9"), any());
 
         ResponseEntity<List> generatedScripts = rest.getForEntity(
             "/api/opportunities/" + opportunityId + "/scripts", List.class
