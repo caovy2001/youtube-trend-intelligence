@@ -11,7 +11,7 @@ A modular monolith implementing the first eight planned modules:
 7. **Human Approval** – explicitly approve or reject opportunities before production.
 8. **Script Generation** – create versioned OpenAI-powered drafts from approved opportunities.
 
-Not implemented yet: assets, video production, thumbnail/SEO and publishing modules.
+Next planned module: Asset Planning. Later modules: media generation, video production, thumbnail/SEO and publishing.
 
 ## Requirements
 
