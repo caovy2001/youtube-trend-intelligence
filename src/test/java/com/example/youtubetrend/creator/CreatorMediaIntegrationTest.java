@@ -53,6 +53,9 @@ class CreatorMediaIntegrationTest {
         String mediaId = saved.get("id").asText();
         assertEquals("PENDING",saved.get("reviewStatus").asText());
         assertEquals("video/mp4",saved.get("mimeType").asText());
+        ResponseEntity<String> metadata=rest.getForEntity("/api/creator-media/"+mediaId,String.class);
+        assertEquals(HttpStatus.OK,metadata.getStatusCode());
+        assertEquals(mediaId,mapper.readTree(metadata.getBody()).get("id").asText());
 
         ResponseEntity<String> duplicate = upload(mp4,"VIDEO_CLIP");
         assertEquals(HttpStatus.CREATED,duplicate.getStatusCode());
