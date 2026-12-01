@@ -19,7 +19,10 @@ Uploads are attached to exactly one asset-plan ID and item sequence. The API mus
 - `POST /api/asset-plans/{planId}/items/{sequence}/uploads` — multipart upload with an explicit `category`.
 - `GET /api/asset-plans/{planId}/items/{sequence}/uploads` — list upload metadata and review state.
 - `GET /api/creator-media/{mediaId}` — retrieve metadata.
-- `GET /api/creator-media/{mediaId}/content` — stream the stored file after authorization/ownership rules are established.
+- `GET /api/creator-media/{mediaId}/content` — stream the stored file.
+- `POST /api/creator-media/{mediaId}/review` — approve or reject once.
+- `POST /api/asset-plans/{planId}/voiceover/{mediaId}/select` — explicitly select an approved audio upload.
+- `GET /api/video-projects/{projectId}/voiceover-selections` — retrieve the immutable selection audit history.
 
 The upload response must not expose absolute filesystem paths.
 
@@ -68,3 +71,15 @@ The upload response must not expose absolute filesystem paths.
 ## Explicitly out of scope
 
 - Multi-track audio mixing, music licensing/catalog discovery, captions/subtitles, transitions, timeline editing UI, proxy generation, cloud object storage, virus-scanning service integration, and automatic public publishing.
+
+
+## Implementation status
+
+Implemented through the Creator Media Upload and FFmpeg integration increments:
+- Multipart upload, metadata listing/detail, content streaming, immutable review and SHA-256 idempotent retries.
+- Signature/MIME/extension/category checks and configurable file-size limits.
+- Approved VIDEO_CLIP and SCREEN_RECORDING items are rendered by FFmpeg.
+- Approved AUDIO uploads require explicit voiceover selection; each selection/replacement is persisted and exposed through an audit endpoint.
+- Generated images and licensed stock B-roll retain their existing approval/download gates.
+
+Known follow-up hardening: media duration/dimension probing, antivirus scanning integration, ownership authorization, retention/backup automation, and cloud object storage remain outside this MVP.
