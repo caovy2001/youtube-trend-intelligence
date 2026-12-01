@@ -1,5 +1,6 @@
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
-type ManualAiRequest = { taskId:string; prompt:string; resolve:(response:string)=>void };
+type ManualAiPayload = { response?:string; file?:File };
+type ManualAiRequest = { taskId:string; prompt:string; kind:"TEXT"|"IMAGE"; resolve:(payload:ManualAiPayload)=>void };
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = (taskId?:string) => fetch(API_BASE + path, {
     ...init,
@@ -7,15 +8,27 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   let response = await send();
   if (response.status === 428) {
-    const task = await response.json() as {taskId:string;prompt:string};
-    const answer = await new Promise<string>((resolve) => {
-      window.dispatchEvent(new CustomEvent<ManualAiRequest>("manual-ai-request", {detail:{...task,resolve}}));
+    const task = await response.json() as {taskId:string;prompt:string;kind?:"TEXT"|"IMAGE"};
+    const payload = await new Promise<ManualAiPayload>((resolve) => {
+      window.dispatchEvent(new CustomEvent<ManualAiRequest>("manual-ai-request", {
+        detail:{...task,kind:task.kind||"TEXT",resolve},
+      }));
     });
-    if (!answer) throw new Error("Manual ChatGPT operation cancelled.");
-    const submitted = await fetch(API_BASE + "/api/ai/manual/" + encodeURIComponent(task.taskId), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({response:answer}),
-    });
-    if (!submitted.ok) throw new Error("Could not submit the ChatGPT response. Please try again.");
+    if (task.kind === "IMAGE") {
+      if (!payload.file) throw new Error("Manual image generation cancelled.");
+      const form = new FormData();
+      form.append("file", payload.file);
+      const submitted = await fetch(API_BASE + "/api/ai/manual/" + encodeURIComponent(task.taskId) + "/image", {
+        method:"POST", body:form,
+      });
+      if (!submitted.ok) throw new Error("Could not upload the ChatGPT image. Please use a PNG file and try again.");
+    } else {
+      if (!payload.response) throw new Error("Manual ChatGPT operation cancelled.");
+      const submitted = await fetch(API_BASE + "/api/ai/manual/" + encodeURIComponent(task.taskId), {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({response:payload.response}),
+      });
+      if (!submitted.ok) throw new Error("Could not submit the ChatGPT response. Please try again.");
+    }
     response = await send(task.taskId);
   }
   if (!response.ok) {
