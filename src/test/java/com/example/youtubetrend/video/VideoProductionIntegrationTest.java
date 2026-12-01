@@ -1,6 +1,9 @@
 package com.example.youtubetrend.video;
 
 import com.example.youtubetrend.assets.model.AssetPlan;
+import com.example.youtubetrend.creator.model.CreatorMedia;
+import com.example.youtubetrend.creator.repository.CreatorMediaRepository;
+import com.example.youtubetrend.creator.repository.CreatorVoiceoverSelectionRepository;
 import com.example.youtubetrend.assets.repository.AssetPlanRepository;
 import com.example.youtubetrend.channel.model.VideoFormat;
 import com.example.youtubetrend.media.model.GeneratedMedia;
@@ -28,7 +31,7 @@ import static org.mockito.Mockito.*;
     "spring.datasource.username=sa","spring.datasource.password=","spring.datasource.driver-class-name=org.h2.Driver",
     "spring.jpa.hibernate.ddl-auto=create-drop","spring.flyway.enabled=false",
     "app.media.storage-directory=./build/test-video-images","app.stock.storage-directory=./build/test-video-stock",
-    "app.video.storage-directory=./build/test-video-output"
+    "app.video.storage-directory=./build/test-video-output","app.creator-media.storage-directory=./build/test-creator-media"
 })
 @AutoConfigureTestRestTemplate
 class VideoProductionIntegrationTest {
@@ -37,11 +40,13 @@ class VideoProductionIntegrationTest {
     @Autowired private GeneratedMediaRepository images;
     @Autowired private StockSelectionRepository stock;
     @Autowired private VideoProjectRepository projects;
+    @Autowired private CreatorMediaRepository creatorMedia;
+    @Autowired private CreatorVoiceoverSelectionRepository voiceoverSelections;
     @MockitoBean private VideoRenderer renderer;
 
     @BeforeEach void resetData() throws Exception {
-        projects.deleteAll();stock.deleteAll();images.deleteAll();plans.deleteAll();reset(renderer);
-        for(String dir:List.of("./build/test-video-images","./build/test-video-stock","./build/test-video-output")){
+        voiceoverSelections.deleteAll();projects.deleteAll();creatorMedia.deleteAll();stock.deleteAll();images.deleteAll();plans.deleteAll();reset(renderer);
+        for(String dir:List.of("./build/test-video-images","./build/test-video-stock","./build/test-video-output","./build/test-creator-media")){
             Path root=Path.of(dir).toAbsolutePath();if(Files.exists(root))try(var walk=Files.walk(root)){
                 walk.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(Exception ignored){}});
             }
@@ -73,6 +78,48 @@ class VideoProductionIntegrationTest {
         ResponseEntity<Map> response=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/render",null,Map.class);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,response.getStatusCode());
         verifyNoInteractions(renderer);
+    }
+
+
+    @Test void rendersApprovedCreatorVideoAndExplicitlySelectedVoiceover() throws Exception {
+        String json = """
+        [
+          {"sequence":1,"sectionHeading":"Footage","category":"VIDEO_CLIP","title":"Creator clip",
+           "purpose":"Show product","description":"Video footage","productionPrompt":"Record app",
+           "timelineStartSeconds":0,"suggestedDurationSeconds":6,"aspectRatio":"16:9",
+           "suggestedProductionMethod":"CREATOR_UPLOAD","rightsNotes":"Creator-owned","verificationNotes":[],"status":"DRAFT"},
+          {"sequence":2,"sectionHeading":"Narration","category":"AUDIO","title":"Voiceover",
+           "purpose":"Narrate","description":"Voice track","productionPrompt":"Record narration",
+           "timelineStartSeconds":0,"suggestedDurationSeconds":6,"aspectRatio":"16:9",
+           "suggestedProductionMethod":"CREATOR_UPLOAD","rightsNotes":"Creator-owned","verificationNotes":[],"status":"DRAFT"}
+        ]
+        """;
+        AssetPlan plan = plans.save(new AssetPlan(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),
+            UUID.randomUUID(),1,VideoFormat.LONG_FORM,"16:9",json,"[]"));
+        Path root=Path.of("./build/test-creator-media").toAbsolutePath();
+        Files.createDirectories(root.resolve("1"));
+        Path video=root.resolve("1/creator.mp4");Files.write(video,new byte[]{1,2,3});
+        Path audio=root.resolve("2/voice.mp3");Files.createDirectories(audio.getParent());Files.write(audio,new byte[]{4,5,6});
+        CreatorMedia videoMedia=new CreatorMedia(plan.getId(),1,"VIDEO_CLIP","creator.mp4","video/mp4",3,
+            "a".repeat(64),"1/creator.mp4");
+        videoMedia.review("APPROVED","Verified");
+        creatorMedia.save(videoMedia);
+        CreatorMedia audioMedia=new CreatorMedia(plan.getId(),2,"AUDIO","voice.mp3","audio/mpeg",3,
+            "b".repeat(64),"2/voice.mp3");
+        audioMedia.review("APPROVED","Verified");
+        creatorMedia.save(audioMedia);
+
+        ResponseEntity<Map> selected=rest.postForEntity(
+            "/api/asset-plans/"+plan.getId()+"/voiceover/"+audioMedia.getId()+"/select",null,Map.class);
+        assertEquals(HttpStatus.OK,selected.getStatusCode());
+        assertEquals(1,voiceoverSelections.findAll().size());
+
+        doAnswer(inv->{Path output=inv.getArgument(3);Files.write(output,new byte[]{7,8,9});return null;})
+            .when(renderer).render(anyList(),any(),anyString(),any());
+        ResponseEntity<Map> rendered=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/render",null,Map.class);
+        assertEquals(HttpStatus.CREATED,rendered.getStatusCode());
+        verify(renderer).render(argThat(list->list.size()==1&&list.getFirst().video()&&list.getFirst().source().equals(video)),
+            eq(audio),eq("16:9"),any());
     }
 
     private AssetPlan savePlan(){
