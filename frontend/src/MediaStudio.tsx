@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { API_BASE, api } from "./api";
 import { Check, Download, ExternalLink, Film, Image, Loader2, Play, RefreshCw, Search, Upload, Youtube } from "lucide-react";
 
 type RecordData = Record<string, unknown>;
@@ -18,6 +18,7 @@ export default function MediaStudio() {
   const [category,setCategory] = useState("VIDEO_CLIP");
   const [file,setFile] = useState<File|null>(null);
   const [records,setRecords] = useState<RecordData[]>([]);
+  const [uploads,setUploads] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
   const [result,setResult] = useState<unknown>(null);
@@ -63,16 +64,31 @@ export default function MediaStudio() {
       return v;
     },"Stock clip selected. Review it before downloading.");
   };
-  const uploadCreatorMedia = () => {
+  const refreshUploads = async () => {
+    if(!planId.trim()) return;
+    try {
+      const value=await api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`);
+      setUploads(value);
+    } catch(e) { setError(message(e)); }
+  };
+  const uploadCreatorMedia = async () => {
     if(!file) { setError("Choose a media file first."); return; }
     const data=new FormData(); data.append("category",category); data.append("file",file);
-    return run("upload",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`,{method:"POST",body:data}),"Creator media uploaded for review.");
+    const value=await run("upload",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`,{method:"POST",body:data}),"Creator media uploaded for review.");
+    if(value) { setFile(null); await refreshUploads(); }
   };
-  const reviewMedia = (id:string,status:"APPROVED"|"REJECTED",kind:"generated-media"|"creator-media"|"stock-selections"|"video-packaging") =>
-    run("review-"+id,()=>api(`/api/${kind}/${encodeURIComponent(id)}/review`,{method:"POST",body:JSON.stringify({status,note:reviewNote})}),`Media marked ${status.toLowerCase()}.`);
+  const reviewMedia = async (id:string,status:"APPROVED"|"REJECTED",kind:"generated-media"|"creator-media"|"stock-selections"|"video-packaging") => {
+    const value=await run("review-"+id,()=>api(`/api/${kind}/${encodeURIComponent(id)}/review`,{method:"POST",body:JSON.stringify({status,note:reviewNote})}),`Media marked ${status.toLowerCase()}.`);
+    if(value && kind==="creator-media") await refreshUploads();
+    return value;
+  };
   const listUploads = async () => {
-    const value=await run("uploads",()=>api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`));
-    if(Array.isArray(value)) setRecords(value);
+    if(!planId.trim()) { setError("Enter an asset plan ID first."); return; }
+    await run("uploads",async()=> {
+      const value=await api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`);
+      setUploads(value);
+      return value;
+    });
   };
   const downloadStock = () => run("download",()=>api(`/api/stock-selections/${encodeURIComponent(selectionId)}/download`,{method:"POST"}),"Approved stock clip downloaded.");
   const render = () => run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render requested.");
@@ -109,6 +125,10 @@ export default function MediaStudio() {
     <section className="panel"><div className="panel-heading"><div><h2>Pexels search results</h2><p>Check source details and creator attribution before selecting.</p></div><span className="ai-chip">PEXELS</span></div>{stock.length? <div className="stock-results">{stock.map((s,i)=><article className="stock-row" key={String(s.id??i)}><div><b>{text(s.user && (s.user as RecordData).name)||text(s.url)||"Pexels video"}</b><span>{text(s.duration)} sec · {text(s.width)}×{text(s.height)}</span>{typeof s.url==="string"&&<a href={s.url} target="_blank" rel="noreferrer">View on Pexels <ExternalLink size={11}/></a>}</div><button className="secondary" onClick={()=>selectStock(s)} disabled={!!busy}>Select clip</button></article>)}</div>:<div className="muted">No stock search results loaded.</div>}</section>
 
     <section className="panel"><div className="panel-heading"><div><h2>Review & packaging</h2><p>Generate a thumbnail and SEO package. Review each generated item before publishing.</p></div></div><label>Thumbnail prompt<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={2}/></label><div className="inline-actions"><button className="secondary" onClick={createThumbnail} disabled={!planId||!!busy}><Image size={14}/> Generate thumbnail</button><button className="secondary" onClick={createSeo} disabled={!planId||!!busy}><Film size={14}/> Generate SEO package</button></div><label>Review note<input value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Optional review reason"/></label><div className="media-form-grid"><label>Media ID for review<input value={mediaId} onChange={e=>setMediaId(e.target.value)} placeholder="Generated media ID"/></label><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(mediaId,"APPROVED","generated-media")} disabled={!mediaId||!!busy}>Approve media</button><button className="reject" onClick={()=>reviewMedia(mediaId,"REJECTED","generated-media")} disabled={!mediaId||!!busy}>Reject</button></div></div><div className="media-form-grid"><label>Stock selection ID<input value={selectionId} onChange={e=>setSelectionId(e.target.value)} placeholder="Selection ID"/></label><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(selectionId,"APPROVED","stock-selections")} disabled={!selectionId||!!busy}>Approve stock</button><button className="secondary" onClick={downloadStock} disabled={!selectionId||!!busy}><Download size={13}/> Download approved clip</button></div></div></section>
+
+    <section className="panel"><div className="panel-heading"><div><h2>Creator upload review</h2><p>Review files uploaded to this asset-plan item before they can be used in production.</p></div><button className="secondary" onClick={listUploads} disabled={!planId||!!busy}><RefreshCw size={14}/> Refresh uploads</button></div>
+      {uploads.length===0?<div className="muted">No creator uploads loaded for this item. Use “View uploads” above to check the backend.</div>:<div className="stock-results">{uploads.map((upload,i)=><article className="stock-row" key={String(upload.id??i)}><div><b>{text(upload.originalFilename||upload.id||"Creator upload")}</b><span>{text(upload.category)} · {text(upload.mimeType)} · {text(upload.byteSize)} bytes</span><span>Review: {text(upload.reviewStatus)}{Boolean(upload.reviewNote)? ` · ${text(upload.reviewNote)}`:""}</span>{Boolean(upload.id)&&<a href={API_BASE+`/api/creator-media/${encodeURIComponent(String(upload.id))}/content`} target="_blank" rel="noreferrer">Open uploaded file <ExternalLink size={11}/></a>}</div><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(String(upload.id),"APPROVED","creator-media")} disabled={!upload.id||!!busy||upload.reviewStatus==="APPROVED"}>Approve</button><button className="reject" onClick={()=>reviewMedia(String(upload.id),"REJECTED","creator-media")} disabled={!upload.id||!!busy||upload.reviewStatus==="REJECTED"}>Reject</button></div></article>)}</div>}
+    </section>
 
     <section className="panel"><div className="panel-heading"><div><h2>YouTube publishing</h2><p>Connect OAuth, upload privately or unlisted, then explicitly publish publicly.</p></div><span className="status">{connection?text(connection.status||connection.connected):"NOT CHECKED"}</span></div><div className="inline-actions"><button className="secondary" onClick={loadConnection} disabled={!!busy}><RefreshCw size={14}/> Refresh connection</button><button className="primary" onClick={connectYoutube} disabled={!!busy}><Youtube size={14}/> Connect YouTube</button></div><div className="media-form-grid"><label>Video project ID<input value={projectId} onChange={e=>setProjectId(e.target.value)} placeholder="Rendered video project ID"/></label><label>Approved SEO metadata ID<input value={metadataId} onChange={e=>setMetadataId(e.target.value)} placeholder="Metadata ID"/></label><label>Initial privacy<select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="PRIVATE">Private</option><option value="UNLISTED">Unlisted</option></select></label></div><div className="inline-actions"><button className="primary" onClick={publish} disabled={!projectId||!metadataId||!!busy}><Youtube size={14}/> Upload to YouTube</button><button className="reject" onClick={publishPublic} disabled={!projectId||!metadataId||!!busy}>Publish publicly</button></div></section>
 

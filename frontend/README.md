@@ -43,3 +43,8 @@ AI generation, YouTube collection, Pexels search and publishing still require th
 ### Production pipeline tracker
 
 The Production tab now loads saved scripts for approved opportunities and the asset plans associated with each script. It reports only stages backed by persisted API records; media generation, review, rendering and publishing remain explicitly managed in Media Studio. Use Refresh to reload production history.
+
+
+### Creator upload review
+
+Media Studio can list creator uploads for the selected asset-plan item, open the stored file through the creator-media content endpoint, and approve or reject each pending upload. The UI refreshes the list after upload and after review. Backend validation remains authoritative: file signatures, MIME type, extension, category, size limits and asset-plan item category must match.
