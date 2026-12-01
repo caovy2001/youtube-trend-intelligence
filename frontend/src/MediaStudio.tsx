@@ -21,6 +21,8 @@ export default function MediaStudio() {
   const [uploads,setUploads] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
+  const [renderedProject,setRenderedProject] = useState<RecordData|null>(null);
+  const [publication,setPublication] = useState<RecordData|null>(null);
   const [result,setResult] = useState<unknown>(null);
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
@@ -91,7 +93,14 @@ export default function MediaStudio() {
     });
   };
   const downloadStock = () => run("download",()=>api(`/api/stock-selections/${encodeURIComponent(selectionId)}/download`,{method:"POST"}),"Approved stock clip downloaded.");
-  const render = () => run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render requested.");
+  const render = async () => {
+    const value=await run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render completed.");
+    if(value && typeof value==="object") {
+      const project=value as RecordData;
+      setRenderedProject(project);
+      if(project.id) setProjectId(String(project.id));
+    }
+  };
   const uploadVoiceover = (voice:File) => {
     const data=new FormData(); data.append("file",voice);
     return run("voiceover",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/voiceover`,{method:"POST",body:data}),"Voiceover uploaded.");
@@ -103,10 +112,21 @@ export default function MediaStudio() {
     const url=value?.authorizationUrl;
     if(typeof url==="string") window.open(url,"_blank","noopener,noreferrer");
   };
-  const publish = () => run("publish",()=>api(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/upload`,{method:"POST",body:JSON.stringify({metadataId,privacyStatus:privacy})}),"YouTube upload request completed.");
+  const publish = async () => {
+    const value=await run("publish",()=>api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/upload`,{method:"POST",body:JSON.stringify({metadataId,privacyStatus:privacy})}),"YouTube upload request completed.");
+    if(value && typeof value==="object") setPublication(value as RecordData);
+  };
+  const checkPublication = async () => {
+    const value=await run("publication",()=>api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publication`));
+    if(value && typeof value==="object") setPublication(value as RecordData);
+  };
   const publishPublic = () => {
     if(!window.confirm("Publish this video publicly on YouTube? This action is external and cannot be automatically undone.")) return;
-    return run("public",()=>api(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publish-public`,{method:"POST",body:JSON.stringify({metadataId,confirmPublic:true})}),"Public publishing request completed.");
+    return run("public",async()=> {
+      const value=await api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publish-public`,{method:"POST",body:JSON.stringify({metadataId,confirmPublic:true})});
+      setPublication(value);
+      return value;
+    },"Public publishing request completed.");
   };
 
   return <div className="media-studio">
