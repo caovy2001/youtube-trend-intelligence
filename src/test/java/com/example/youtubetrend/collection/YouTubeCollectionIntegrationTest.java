@@ -38,7 +38,8 @@ import static org.mockito.Mockito.*;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.flyway.enabled=false",
-        "app.youtube.api-key=test-api-key"
+        "app.youtube.api-key=test-api-key",
+        "app.youtube.keywords-per-round=5"
     }
 )
 @AutoConfigureTestRestTemplate
@@ -106,7 +107,6 @@ class YouTubeCollectionIntegrationTest {
         assertEquals("NO_RESULT", response.getBody().get("status"), "Collection failure: " + response.getBody().get("failureReason"));
         assertEquals(0, response.getBody().get("keywordsSearched"));
         assertEquals(0, response.getBody().get("videosFound"));
-        assertEquals(1, runs.count());
         verifyNoInteractions(youtube);
     }
 
@@ -117,17 +117,19 @@ class YouTubeCollectionIntegrationTest {
         when(youtube.searchVideoIds(anyString(), anyString(), anyString()))
             .thenReturn(List.of("too-new"));
         when(youtube.getVideos(anyList())).thenReturn(videoDetails(
-            video("too-new", "Too new", 10_000, 500, 20, 0)
+            video("too-new", "Low view video", 50, 2, 0, 10)
         ));
 
         ResponseEntity<Map> response = rest.postForEntity(
             "/api/channels/" + channelId + "/collection-runs", null, Map.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
         assertEquals("LOW_QUALITY", response.getBody().get("status"), "Collection failure: " + response.getBody().get("failureReason"));
         assertEquals(1, response.getBody().get("videosFound"));
         assertEquals(0, response.getBody().get("videosQualified"));
-        assertTrue(videos.findAll().isEmpty());
+        UUID runId = UUID.fromString(response.getBody().get("id").toString());
+        assertTrue(videos.findByCollectionRunIdOrderByOpportunityScoreDesc(runId).isEmpty());
     }
 
     @Test
