@@ -58,20 +58,20 @@ class CreatorMediaIntegrationTest {
         assertEquals(HttpStatus.CREATED,duplicate.getStatusCode());
         assertEquals(mediaId,mapper.readTree(duplicate.getBody()).get("id").asText());
 
-        ResponseEntity<JsonNode> listed = rest.getForEntity(
-            "/api/asset-plans/"+plan.getId()+"/items/1/uploads",JsonNode.class);
+        ResponseEntity<String> listed = rest.getForEntity(
+            "/api/asset-plans/"+plan.getId()+"/items/1/uploads",String.class);
         assertEquals(HttpStatus.OK,listed.getStatusCode());
-        assertEquals(mediaId,listed.getBody().get(0).get("id").asText());
+        assertEquals(mediaId,mapper.readTree(listed.getBody()).get(0).get("id").asText());
 
         HttpHeaders jsonHeaders = new HttpHeaders();
         jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<JsonNode> approved = rest.exchange("/api/creator-media/"+mediaId+"/review",
-            HttpMethod.POST,new HttpEntity<>("{\"status\":\"APPROVED\",\"note\":\"Verified source\"}",jsonHeaders),JsonNode.class);
+        ResponseEntity<String> approved = rest.exchange("/api/creator-media/"+mediaId+"/review",
+            HttpMethod.POST,new HttpEntity<>("{\"status\":\"APPROVED\",\"note\":\"Verified source\"}",jsonHeaders),String.class);
         assertEquals(HttpStatus.OK,approved.getStatusCode());
-        assertEquals("APPROVED",approved.getBody().get("reviewStatus").asText());
+        assertEquals("APPROVED",mapper.readTree(approved.getBody()).get("reviewStatus").asText());
 
-        ResponseEntity<JsonNode> secondReview = rest.exchange("/api/creator-media/"+mediaId+"/review",
-            HttpMethod.POST,new HttpEntity<>("{\"status\":\"REJECTED\"}",jsonHeaders),JsonNode.class);
+        ResponseEntity<String> secondReview = rest.exchange("/api/creator-media/"+mediaId+"/review",
+            HttpMethod.POST,new HttpEntity<>("{\"status\":\"REJECTED\"}",jsonHeaders),String.class);
         assertEquals(HttpStatus.BAD_REQUEST,secondReview.getStatusCode());
         ResponseEntity<byte[]> content = rest.getForEntity("/api/creator-media/"+mediaId+"/content",byte[].class);
         assertEquals(HttpStatus.OK,content.getStatusCode());
