@@ -86,7 +86,16 @@ public class YouTubePublishingService {
 
     public YouTubePublicationResponse publish(UUID projectId,String metadataId,String privacyStatus){
         if(!Set.of("PRIVATE","UNLISTED").contains(privacyStatus))
-            throw new IllegalArgumentException("Initial upload privacy must be PRIVATE or UNLISTED; public publishing requires a separate confirmation step");
+            throw new IllegalArgumentException("Initial upload privacy must be PRIVATE or UNLISTED; use the explicit public confirmation endpoint for public publishing");
+        return publishInternal(projectId,metadataId,privacyStatus);
+    }
+
+    public YouTubePublicationResponse publishPublic(UUID projectId,String metadataId,boolean confirmed){
+        if(!confirmed)throw new IllegalArgumentException("Explicit confirmation is required before public publishing");
+        return publishInternal(projectId,metadataId,"PUBLIC");
+    }
+
+    private YouTubePublicationResponse publishInternal(UUID projectId,String metadataId,String privacyStatus){
         VideoProject project=projects.findById(projectId).orElseThrow(()->new IllegalArgumentException("Video project not found"));
         if(!"RENDERED".equals(project.getStatus())||project.getOutputKey()==null)
             throw new IllegalStateException("Video must be rendered before uploading");
@@ -106,7 +115,7 @@ public class YouTubePublishingService {
         YouTubePublication existing=publications.findByVideoProjectId(projectId).orElse(null);
         if(existing!=null){
             if("UPLOADED".equals(existing.getStatus()))return YouTubePublicationResponse.from(existing);
-            if("VIDEO_UPLOADED".equals(existing.getStatus())&&existing.getYoutubeVideoId()!=null){
+            if(Set.of("VIDEO_UPLOADED","FAILED").contains(existing.getStatus())&&existing.getYoutubeVideoId()!=null){
                 try{
                     String access=accessToken();client.setThumbnail(access,existing.getYoutubeVideoId(),image);
                     existing.uploaded(existing.getYoutubeVideoId());return YouTubePublicationResponse.from(publications.save(existing));
