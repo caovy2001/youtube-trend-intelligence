@@ -21,13 +21,13 @@ The implemented workflow continues through generated and creator-uploaded media,
 
 - JDK 26
 - Docker + Docker Compose
-- Gradle 8.14+ (or a compatible Gradle version for the selected JDK)
+- Gradle Wrapper (Gradle 9.9.1)
 
 ## Run
 
 ```bash
 docker compose up -d
-gradle bootRun
+./gradlew bootRun
 ```
 
 API base URL: `http://localhost:8080`.
@@ -37,7 +37,7 @@ OpenAI is the default provider for keyword generation and AI analysis. Set `OPEN
 ```bash
 export OPENAI_API_KEY=your-api-key
 export OPENAI_MODEL=gpt-4.1-mini
-gradle bootRun
+./gradlew bootRun
 ```
 
 An OpenAI-compatible gateway can be configured with `OPENAI_BASE_URL`. Script generation always requires `OPENAI_API_KEY`; it has no template fallback. Set `OPENAI_SCRIPT_MODEL` to override its model (default `gpt-4.1-mini`).
@@ -104,7 +104,7 @@ Configure a YouTube Data API key from Google Cloud:
 
 ```bash
 export YOUTUBE_API_KEY=your-youtube-data-api-key
-gradle bootRun
+./gradlew bootRun
 ```
 
 Run collection for a channel (the channel must already have active keywords):
