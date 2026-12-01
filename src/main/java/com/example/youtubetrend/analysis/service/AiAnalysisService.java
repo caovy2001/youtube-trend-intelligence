@@ -38,7 +38,7 @@ public class AiAnalysisService {
         this.analyses = analyses;
         this.provider = provider;
         this.mapper = mapper;
-        this.manualMode = apiKey == null || apiKey.isBlank();
+        this.manualMode = provider instanceof OpenAiVideoAnalysisProvider && (apiKey == null || apiKey.isBlank());
     }
 
     @Transactional
