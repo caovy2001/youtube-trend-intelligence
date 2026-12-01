@@ -48,3 +48,8 @@ The Production tab now loads saved scripts for approved opportunities and the as
 ### Creator upload review
 
 Media Studio can list creator uploads for the selected asset-plan item, open the stored file through the creator-media content endpoint, and approve or reject each pending upload. The UI refreshes the list after upload and after review. Backend validation remains authoritative: file signatures, MIME type, extension, category, size limits and asset-plan item category must match.
+
+
+### Render and YouTube delivery status
+
+After a successful render, Media Studio stores the returned video project ID and exposes the rendered MP4 download endpoint. The YouTube publishing panel can retrieve the latest publication record, display privacy/status/error details, and link to the uploaded YouTube video when available. Public publishing still requires an explicit confirmation.

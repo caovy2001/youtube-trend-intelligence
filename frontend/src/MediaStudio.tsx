@@ -21,6 +21,8 @@ export default function MediaStudio() {
   const [uploads,setUploads] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
+  const [renderedProject,setRenderedProject] = useState<RecordData|null>(null);
+  const [publication,setPublication] = useState<RecordData|null>(null);
   const [result,setResult] = useState<unknown>(null);
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
@@ -91,7 +93,14 @@ export default function MediaStudio() {
     });
   };
   const downloadStock = () => run("download",()=>api(`/api/stock-selections/${encodeURIComponent(selectionId)}/download`,{method:"POST"}),"Approved stock clip downloaded.");
-  const render = () => run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render requested.");
+  const render = async () => {
+    const value=await run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render completed.");
+    if(value && typeof value==="object") {
+      const project=value as RecordData;
+      setRenderedProject(project);
+      if(project.id) setProjectId(String(project.id));
+    }
+  };
   const uploadVoiceover = (voice:File) => {
     const data=new FormData(); data.append("file",voice);
     return run("voiceover",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/voiceover`,{method:"POST",body:data}),"Voiceover uploaded.");
@@ -103,10 +112,21 @@ export default function MediaStudio() {
     const url=value?.authorizationUrl;
     if(typeof url==="string") window.open(url,"_blank","noopener,noreferrer");
   };
-  const publish = () => run("publish",()=>api(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/upload`,{method:"POST",body:JSON.stringify({metadataId,privacyStatus:privacy})}),"YouTube upload request completed.");
+  const publish = async () => {
+    const value=await run("publish",()=>api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/upload`,{method:"POST",body:JSON.stringify({metadataId,privacyStatus:privacy})}),"YouTube upload request completed.");
+    if(value && typeof value==="object") setPublication(value as RecordData);
+  };
+  const checkPublication = async () => {
+    const value=await run("publication",()=>api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publication`));
+    if(value && typeof value==="object") setPublication(value as RecordData);
+  };
   const publishPublic = () => {
     if(!window.confirm("Publish this video publicly on YouTube? This action is external and cannot be automatically undone.")) return;
-    return run("public",()=>api(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publish-public`,{method:"POST",body:JSON.stringify({metadataId,confirmPublic:true})}),"Public publishing request completed.");
+    return run("public",async()=> {
+      const value=await api<RecordData>(`/api/youtube/video-projects/${encodeURIComponent(projectId)}/publish-public`,{method:"POST",body:JSON.stringify({metadataId,confirmPublic:true})});
+      setPublication(value);
+      return value;
+    },"Public publishing request completed.");
   };
 
   return <div className="media-studio">
@@ -122,6 +142,8 @@ export default function MediaStudio() {
       <section className="panel"><div className="media-card-icon orange"><Play size={18}/></div><h3>Render video</h3><p>Render only after every visual item has an approved source. FFmpeg must be installed on the backend host.</p><button className="primary" onClick={render} disabled={!planId||!!busy}><Play size={14}/> Render asset plan</button><label className="file-label">Optional voiceover<input type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/aac" onChange={e=>{const f=e.target.files?.[0];if(f) void uploadVoiceover(f);}}/></label></section>
     </div>
 
+    {renderedProject&&<section className="panel"><div className="panel-heading"><div><h2>Rendered video</h2><p>Backend render result for this asset plan.</p></div><span className={`status ${String(renderedProject.status||"").toLowerCase()}`}>{text(renderedProject.status)}</span></div><div className="stock-row"><div><b>Project ID: {text(renderedProject.id)}</b><span>Duration: {text(renderedProject.durationSeconds)} seconds · Rendered: {text(renderedProject.renderedAt)}</span></div>{renderedProject.status==="RENDERED"&&Boolean(renderedProject.id)&&<a className="secondary" href={API_BASE+`/api/video-projects/${encodeURIComponent(String(renderedProject.id))}/content`}><Download size={14}/> Download MP4</a>}</div></section>}
+
     <section className="panel"><div className="panel-heading"><div><h2>Pexels search results</h2><p>Check source details and creator attribution before selecting.</p></div><span className="ai-chip">PEXELS</span></div>{stock.length? <div className="stock-results">{stock.map((s,i)=><article className="stock-row" key={String(s.id??i)}><div><b>{text(s.user && (s.user as RecordData).name)||text(s.url)||"Pexels video"}</b><span>{text(s.duration)} sec · {text(s.width)}×{text(s.height)}</span>{typeof s.url==="string"&&<a href={s.url} target="_blank" rel="noreferrer">View on Pexels <ExternalLink size={11}/></a>}</div><button className="secondary" onClick={()=>selectStock(s)} disabled={!!busy}>Select clip</button></article>)}</div>:<div className="muted">No stock search results loaded.</div>}</section>
 
     <section className="panel"><div className="panel-heading"><div><h2>Review & packaging</h2><p>Generate a thumbnail and SEO package. Review each generated item before publishing.</p></div></div><label>Thumbnail prompt<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={2}/></label><div className="inline-actions"><button className="secondary" onClick={createThumbnail} disabled={!planId||!!busy}><Image size={14}/> Generate thumbnail</button><button className="secondary" onClick={createSeo} disabled={!planId||!!busy}><Film size={14}/> Generate SEO package</button></div><label>Review note<input value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Optional review reason"/></label><div className="media-form-grid"><label>Media ID for review<input value={mediaId} onChange={e=>setMediaId(e.target.value)} placeholder="Generated media ID"/></label><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(mediaId,"APPROVED","generated-media")} disabled={!mediaId||!!busy}>Approve media</button><button className="reject" onClick={()=>reviewMedia(mediaId,"REJECTED","generated-media")} disabled={!mediaId||!!busy}>Reject</button></div></div><div className="media-form-grid"><label>Stock selection ID<input value={selectionId} onChange={e=>setSelectionId(e.target.value)} placeholder="Selection ID"/></label><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(selectionId,"APPROVED","stock-selections")} disabled={!selectionId||!!busy}>Approve stock</button><button className="secondary" onClick={downloadStock} disabled={!selectionId||!!busy}><Download size={13}/> Download approved clip</button></div></div></section>
@@ -130,7 +152,7 @@ export default function MediaStudio() {
       {uploads.length===0?<div className="muted">No creator uploads loaded for this item. Use “View uploads” above to check the backend.</div>:<div className="stock-results">{uploads.map((upload,i)=><article className="stock-row" key={String(upload.id??i)}><div><b>{text(upload.originalFilename||upload.id||"Creator upload")}</b><span>{text(upload.category)} · {text(upload.mimeType)} · {text(upload.byteSize)} bytes</span><span>Review: {text(upload.reviewStatus)}{Boolean(upload.reviewNote)? ` · ${text(upload.reviewNote)}`:""}</span>{Boolean(upload.id)&&<a href={API_BASE+`/api/creator-media/${encodeURIComponent(String(upload.id))}/content`} target="_blank" rel="noreferrer">Open uploaded file <ExternalLink size={11}/></a>}</div><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(String(upload.id),"APPROVED","creator-media")} disabled={!upload.id||!!busy||upload.reviewStatus==="APPROVED"}>Approve</button><button className="reject" onClick={()=>reviewMedia(String(upload.id),"REJECTED","creator-media")} disabled={!upload.id||!!busy||upload.reviewStatus==="REJECTED"}>Reject</button></div></article>)}</div>}
     </section>
 
-    <section className="panel"><div className="panel-heading"><div><h2>YouTube publishing</h2><p>Connect OAuth, upload privately or unlisted, then explicitly publish publicly.</p></div><span className="status">{connection?text(connection.status||connection.connected):"NOT CHECKED"}</span></div><div className="inline-actions"><button className="secondary" onClick={loadConnection} disabled={!!busy}><RefreshCw size={14}/> Refresh connection</button><button className="primary" onClick={connectYoutube} disabled={!!busy}><Youtube size={14}/> Connect YouTube</button></div><div className="media-form-grid"><label>Video project ID<input value={projectId} onChange={e=>setProjectId(e.target.value)} placeholder="Rendered video project ID"/></label><label>Approved SEO metadata ID<input value={metadataId} onChange={e=>setMetadataId(e.target.value)} placeholder="Metadata ID"/></label><label>Initial privacy<select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="PRIVATE">Private</option><option value="UNLISTED">Unlisted</option></select></label></div><div className="inline-actions"><button className="primary" onClick={publish} disabled={!projectId||!metadataId||!!busy}><Youtube size={14}/> Upload to YouTube</button><button className="reject" onClick={publishPublic} disabled={!projectId||!metadataId||!!busy}>Publish publicly</button></div></section>
+    <section className="panel"><div className="panel-heading"><div><h2>YouTube publishing</h2><p>Connect OAuth, upload privately or unlisted, then explicitly publish publicly.</p></div><span className="status">{connection?text(connection.status||connection.connected):"NOT CHECKED"}</span></div><div className="inline-actions"><button className="secondary" onClick={loadConnection} disabled={!!busy}><RefreshCw size={14}/> Refresh connection</button><button className="primary" onClick={connectYoutube} disabled={!!busy}><Youtube size={14}/> Connect YouTube</button><button className="secondary" onClick={checkPublication} disabled={!projectId||!!busy}>Check upload status</button></div><div className="media-form-grid"><label>Video project ID<input value={projectId} onChange={e=>setProjectId(e.target.value)} placeholder="Rendered video project ID"/></label><label>Approved SEO metadata ID<input value={metadataId} onChange={e=>setMetadataId(e.target.value)} placeholder="Metadata ID"/></label><label>Initial privacy<select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="PRIVATE">Private</option><option value="UNLISTED">Unlisted</option></select></label></div><div className="inline-actions"><button className="primary" onClick={publish} disabled={!projectId||!metadataId||!!busy}><Youtube size={14}/> Upload to YouTube</button><button className="reject" onClick={publishPublic} disabled={!projectId||!metadataId||!!busy}>Publish publicly</button></div>{publication&&<div className="publication-status"><b>Latest YouTube publication</b><span>Status: {text(publication.status)} · Privacy: {text(publication.privacyStatus)}</span>{Boolean(publication.errorMessage)&&<span className="error-text">{text(publication.errorMessage)}</span>}{typeof publication.youtubeUrl==="string"&&<a href={publication.youtubeUrl} target="_blank" rel="noreferrer">Open YouTube video <ExternalLink size={12}/></a>}</div>}</section>
 
     {records.length>0&&<section className="panel"><div className="panel-heading"><div><h2>Loaded media records</h2><p>Most recent API response list.</p></div></div><div className="stock-results">{records.map((r,i)=><div className="stock-row" key={String(r.id??i)}><div><b>{text(r.fileName||r.title||r.id||"Media item")}</b><span>{text(r.status||r.reviewStatus)} · {text(r.category||r.type)}</span></div><span className="muted">{text(r.id)}</span></div>)}</div></section>}
     {result!=null&&<section className="panel"><div className="panel-heading"><div><h2>Latest API response</h2><p>Raw response from the selected backend operation.</p></div><button className="quiet-button" onClick={()=>setResult(null)}>Clear</button></div><pre className="api-result">{JSON.stringify(result,null,2)}</pre></section>}
