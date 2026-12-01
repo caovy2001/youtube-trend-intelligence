@@ -58,3 +58,8 @@ After a successful render, Media Studio stores the returned video project ID and
 ### SEO package review
 
 Media Studio can load saved SEO packaging versions for an asset plan, review title/description/tags, approve or reject a pending package, and select an approved metadata record for YouTube upload. When a package references a thumbnail media ID, the UI can transfer that ID into the generated-media review control.
+
+
+### Generated media review gallery
+
+Generated images and thumbnails returned by the media-generation APIs appear in a preview gallery with version, prompt, file metadata and review status. Each pending item can be approved or rejected directly; the gallery updates its saved status after review.
