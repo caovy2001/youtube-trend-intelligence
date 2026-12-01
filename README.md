@@ -359,7 +359,7 @@ Select an approved creator audio upload as the active voiceover explicitly:
 curl -X POST http://localhost:8080/api/asset-plans/{planId}/voiceover/{mediaId}/select
 ```
 
-Each selection (including replacements) is persisted in the audit history, available from `GET /api/video-projects/{projectId}/voiceover-selections`. Existing direct voiceover upload remains supported. Creator media storage must be mounted on persistent storage in production.
+Each selection (including replacements) is persisted in the audit history, available from `GET /api/video-projects/{projectId}/voiceover-selections`. Existing direct voiceover upload remains supported. Creator media storage must be mounted on persistent storage in production. The upload registry and voiceover selection audit are created by Flyway migrations V14 and V15.
 
 
 ### YouTube Thumbnail & SEO Packaging
