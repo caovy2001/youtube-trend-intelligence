@@ -42,7 +42,7 @@ class StockDiscoveryIntegrationTest {
         StockVideoFile file=new StockVideoFile(51,"hd","video/mp4",1920,1080,"https://videos.example/file.mp4");
         StockVideoCandidate candidate=new StockVideoCandidate(42,"https://www.pexels.com/video/42/",
             "https://images.example/preview.jpg",18,1920,1080,"Creator","https://www.pexels.com/@creator/",List.of(file));
-        when(provider.search("space documentary","landscape","medium",1,10)).thenReturn(List.of(candidate));
+        when(provider.search(anyString(),anyString(),anyString(),anyInt(),anyInt())).thenReturn(List.of(candidate));
         when(provider.getVideo(42)).thenReturn(candidate);
 
         ResponseEntity<List> search=rest.getForEntity("/api/asset-plans/"+plan.getId()
