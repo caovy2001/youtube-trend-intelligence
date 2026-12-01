@@ -97,7 +97,7 @@ class VideoProductionIntegrationTest {
         """;
         AssetPlan plan = plans.save(new AssetPlan(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),
             UUID.randomUUID(),1,VideoFormat.LONG_FORM,"16:9",json,"[]"));
-        Path root=Path.of("./build/test-creator-media").toAbsolutePath();
+        Path root=Path.of("./build/test-creator-media").toAbsolutePath().normalize();
         Files.createDirectories(root.resolve("1"));
         Path video=root.resolve("1/creator.mp4");Files.write(video,new byte[]{1,2,3});
         Path audio=root.resolve("2/voice.mp3");Files.createDirectories(audio.getParent());Files.write(audio,new byte[]{4,5,6});
