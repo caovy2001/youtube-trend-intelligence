@@ -191,9 +191,9 @@ public class YouTubeFeedbackService {
 
     private YouTubeFeedbackResponse response(YouTubeFeedbackReport report) {
         try {
-            return YouTubeFeedbackResponse.from(report,mapper.readTree(report.getMetricsJson()),
-                mapper.readTree(report.getInsightsJson()),mapper.readTree(report.getRecommendationsJson()),
-                mapper.readTree(report.getContextJson()));
+            return YouTubeFeedbackResponse.from(report,mapper.readValue(report.getMetricsJson(),Object.class),
+                mapper.readValue(report.getInsightsJson(),Object.class),mapper.readValue(report.getRecommendationsJson(),Object.class),
+                mapper.readValue(report.getContextJson(),Object.class));
         } catch(Exception ex) { throw new IllegalStateException("Could not read stored feedback report",ex); }
     }
 
