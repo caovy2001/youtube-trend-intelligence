@@ -28,7 +28,7 @@ public class MediaGenerationController {
     @GetMapping("/generated-media/{mediaId}")
     public GeneratedMediaResponse get(@PathVariable UUID mediaId) { return service.get(mediaId); }
 
-    @GetMapping("/generated-media/{mediaId}/content")
+    @PostMapping("/generated-media/{mediaId}/review")\n    public GeneratedMediaResponse review(@PathVariable UUID mediaId, @RequestBody ReviewRequest request) {\n        return service.review(mediaId, request.status(), request.note());\n    }\n\n    public record ReviewRequest(String status, String note) {}\n\n    @GetMapping("/generated-media/{mediaId}/content")
     public ResponseEntity<byte[]> content(@PathVariable UUID mediaId) {
         StoredImage image = service.content(mediaId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.mimeType()))
