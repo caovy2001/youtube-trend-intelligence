@@ -1,6 +1,8 @@
 package com.example.youtubetrend.analysis;
 
 import com.example.youtubetrend.analysis.repository.VideoAnalysisRepository;
+import com.example.youtubetrend.analysis.service.AnalysisDraft;
+import com.example.youtubetrend.analysis.service.VideoAnalysisProvider;
 import com.example.youtubetrend.channel.model.Channel;
 import com.example.youtubetrend.channel.model.VideoFormat;
 import com.example.youtubetrend.channel.repository.ChannelRepository;
@@ -16,6 +18,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -25,6 +28,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -34,8 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.password=",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.flyway.enabled=false",
-        "app.analysis.api-key="
+        "spring.flyway.enabled=false"
     }
 )
 @AutoConfigureTestRestTemplate
@@ -45,6 +49,7 @@ class AiAnalysisIntegrationTest {
     @Autowired private CollectionRunRepository runs;
     @Autowired private CollectedVideoRepository videos;
     @Autowired private VideoAnalysisRepository analyses;
+    @MockitoBean private VideoAnalysisProvider provider;
 
     @Test
     void shouldAnalyzeAndPersistEveryVideoInRunAndSkipAlreadyAnalyzedVideos() {
@@ -52,6 +57,11 @@ class AiAnalysisIntegrationTest {
         CollectionRun run = createRun(channel.getId());
         addVideo(channel.getId(), run.getId(), "analysis-video-1", "Black Holes Explained");
         addVideo(channel.getId(), run.getId(), "analysis-video-2", "How Stars Are Born");
+        when(provider.analyze(any(), any())).thenReturn(new AnalysisDraft(
+            "Space science", "An analysis based on public video metadata.",
+            "Potential fit for the science audience.", "What can this reveal?",
+            "Explain the topic through the channel pillars.", "LONG_FORM"
+        ));
 
         String url = "/api/collection-runs/" + run.getId() + "/analysis";
         ResponseEntity<List> response = rest.postForEntity(url, null, List.class);
@@ -66,10 +76,10 @@ class AiAnalysisIntegrationTest {
         assertNotNull(saved.get("collectedVideoId"));
         assertNotNull(saved.get("topic"));
         assertNotNull(saved.get("summary"));
-        assertTrue(saved.get("audienceFit").toString().contains("Science"));
+        assertTrue(saved.get("audienceFit").toString().contains("science"));
         assertNotNull(saved.get("hook"));
         assertNotNull(saved.get("contentAngle"));
-        assertEquals("RULE_BASED", saved.get("analysisProvider"));
+        assertEquals("OPENAI", saved.get("analysisProvider"));
         assertTrue(saved.get("evidenceJson").toString().contains("No transcript analysis was performed"));
 
         ResponseEntity<List> listed = rest.getForEntity(url, List.class);
@@ -100,10 +110,8 @@ class AiAnalysisIntegrationTest {
     @Test
     void shouldReturnBadRequestForUnknownCollectionRun() {
         UUID unknownRunId = UUID.randomUUID();
-
         ResponseEntity<Map> response = rest.postForEntity(
             "/api/collection-runs/" + unknownRunId + "/analysis", null, Map.class);
-
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals("Collection run not found", response.getBody().get("message"));
