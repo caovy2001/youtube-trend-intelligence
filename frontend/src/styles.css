@@ -43,3 +43,12 @@
 .publication-status>span{color:var(--muted,#788397)}
 .publication-status a{display:inline-flex;align-items:center;gap:5px;width:max-content}
 .error-text{color:#bd4242!important}
+
+
+.generated-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.generated-media-card{min-width:0;border:1px solid var(--border,#e7eaf0);border-radius:12px;overflow:hidden}
+.generated-media-card>img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#f1f3f7}
+.generated-media-meta{display:grid;gap:5px;padding:12px}
+.generated-media-meta b{font-size:12px}
+.generated-media-meta span,.generated-media-meta small{font-size:11px;color:var(--muted,#788397);overflow-wrap:anywhere}
+.generated-media-card>.inline-actions{padding:0 12px 12px}
