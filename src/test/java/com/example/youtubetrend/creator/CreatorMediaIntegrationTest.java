@@ -8,26 +8,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.*;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "spring.datasource.url=jdbc:h2:mem:creator-media-qa;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
     "spring.datasource.username=sa","spring.datasource.password=",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.jpa.hibernate.ddl-auto=create-drop","spring.flyway.enabled=false",
     "app.creator-media.storage-directory=./build/test-creator-media"
 })
-@AutoConfigureMockMvc
+@AutoConfigureTestRestTemplate
 class CreatorMediaIntegrationTest {
-    @Autowired private MockMvc mvc;
+    @Autowired private TestRestTemplate rest;
     @Autowired private AssetPlanRepository plans;
     @Autowired private ObjectMapper mapper;
     private AssetPlan plan;
@@ -47,40 +47,52 @@ class CreatorMediaIntegrationTest {
 
     @Test void uploadsListsAndReviewsCreatorVideoIdempotently() throws Exception {
         byte[] mp4 = new byte[]{0,0,0,24,'f','t','y','p','i','s','o','m',0,0,0,0};
-        MockMultipartFile file = new MockMultipartFile("file","clip.mp4","video/mp4",mp4);
-        String response = mvc.perform(multipart("/api/asset-plans/{planId}/items/1/uploads",plan.getId())
-                .file(file).param("category","VIDEO_CLIP"))
-            .andExpect(status().isCreated()).andExpect(jsonPath("$.reviewStatus").value("PENDING"))
-            .andExpect(jsonPath("$.mimeType").value("video/mp4")).andReturn().getResponse().getContentAsString();
-        JsonNode saved = mapper.readTree(response);
+        ResponseEntity<String> first = upload(mp4,"VIDEO_CLIP");
+        assertEquals(HttpStatus.CREATED,first.getStatusCode());
+        JsonNode saved = mapper.readTree(first.getBody());
         String mediaId = saved.get("id").asText();
+        assertEquals("PENDING",saved.get("reviewStatus").asText());
+        assertEquals("video/mp4",saved.get("mimeType").asText());
 
-        mvc.perform(multipart("/api/asset-plans/{planId}/items/1/uploads",plan.getId())
-                .file(new MockMultipartFile("file","clip.mp4","video/mp4",mp4)).param("category","VIDEO_CLIP"))
-            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(mediaId));
+        ResponseEntity<String> duplicate = upload(mp4,"VIDEO_CLIP");
+        assertEquals(HttpStatus.CREATED,duplicate.getStatusCode());
+        assertEquals(mediaId,mapper.readTree(duplicate.getBody()).get("id").asText());
 
-        mvc.perform(get("/api/asset-plans/{planId}/items/1/uploads",plan.getId()))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(mediaId));
+        ResponseEntity<JsonNode> listed = rest.getForEntity(
+            "/api/asset-plans/"+plan.getId()+"/items/1/uploads",JsonNode.class);
+        assertEquals(HttpStatus.OK,listed.getStatusCode());
+        assertEquals(mediaId,listed.getBody().get(0).get("id").asText());
 
-        mvc.perform(post("/api/creator-media/{mediaId}/review",mediaId)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"APPROVED\",\"note\":\"Verified source\"}"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("APPROVED"));
+        HttpHeaders jsonHeaders = new HttpHeaders();
+        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<JsonNode> approved = rest.exchange("/api/creator-media/"+mediaId+"/review",
+            HttpMethod.POST,new HttpEntity<>("{\"status\":\"APPROVED\",\"note\":\"Verified source\"}",jsonHeaders),JsonNode.class);
+        assertEquals(HttpStatus.OK,approved.getStatusCode());
+        assertEquals("APPROVED",approved.getBody().get("reviewStatus").asText());
 
-        mvc.perform(post("/api/creator-media/{mediaId}/review",mediaId)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"REJECTED\"}"))
-            .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/creator-media/{mediaId}/content",mediaId))
-            .andExpect(status().isOk()).andExpect(content().bytes(mp4));
+        ResponseEntity<JsonNode> secondReview = rest.exchange("/api/creator-media/"+mediaId+"/review",
+            HttpMethod.POST,new HttpEntity<>("{\"status\":\"REJECTED\"}",jsonHeaders),JsonNode.class);
+        assertEquals(HttpStatus.BAD_REQUEST,secondReview.getStatusCode());
+        ResponseEntity<byte[]> content = rest.getForEntity("/api/creator-media/"+mediaId+"/content",byte[].class);
+        assertEquals(HttpStatus.OK,content.getStatusCode());
+        assertArrayEquals(mp4,content.getBody());
     }
 
-    @Test void rejectsMismatchedCategoryAndMalformedFile() throws Exception {
-        mvc.perform(multipart("/api/asset-plans/{planId}/items/1/uploads",plan.getId())
-                .file(new MockMultipartFile("file","clip.mp4","video/mp4",new byte[]{1,2,3,4}))
-                .param("category","AUDIO"))
-            .andExpect(status().isBadRequest());
-        mvc.perform(multipart("/api/asset-plans/{planId}/items/1/uploads",plan.getId())
-                .file(new MockMultipartFile("file","clip.mp4","video/mp4",new byte[]{1,2,3,4}))
-                .param("category","VIDEO_CLIP"))
-            .andExpect(status().isBadRequest());
+    @Test void rejectsMismatchedCategoryAndMalformedFile() {
+        assertEquals(HttpStatus.BAD_REQUEST,upload(new byte[]{1,2,3,4},"AUDIO").getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST,upload(new byte[]{1,2,3,4},"VIDEO_CLIP").getStatusCode());
+    }
+
+    private ResponseEntity<String> upload(byte[] bytes,String category) {
+        ByteArrayResource resource = new ByteArrayResource(bytes) {
+            @Override public String getFilename() { return "clip.mp4"; }
+        };
+        MultiValueMap<String,Object> body = new LinkedMultiValueMap<>();
+        body.add("category",category);
+        body.add("file",resource);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        return rest.postForEntity("/api/asset-plans/"+plan.getId()+"/items/1/uploads",
+            new HttpEntity<>(body,headers),String.class);
     }
 }
