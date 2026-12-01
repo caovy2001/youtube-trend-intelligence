@@ -17,7 +17,7 @@ import java.util.*;
 public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider {
     private final RestClient client;
     private final ObjectMapper mapper;
-    private final String model;
+    private final String model;\n    private final String apiKey;
 
     public OpenAiScriptGenerationProvider(
         @Value("${app.script.openai.base-url:https://api.openai.com/v1}") String baseUrl,
@@ -38,7 +38,7 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
     public GeneratedScript generate(Channel channel, ContentOpportunity opportunity,
                                     VideoAnalysis analysis, CollectedVideo source,
                                     VideoFormat format, int durationSeconds, String tone) {
-        String formatGuidance = format == VideoFormat.LONG_FORM
+        if (apiKey == null || apiKey.isBlank()) {\n            throw new IllegalStateException("OPENAI_API_KEY is required for Script Generation");\n        }\n        String formatGuidance = format == VideoFormat.LONG_FORM
             ? "Create a structured long-form narration with several substantial sections."
             : "Create a concise Shorts script: immediate hook, fast pacing, one clear idea, and concise ending.";
         String prompt = """
