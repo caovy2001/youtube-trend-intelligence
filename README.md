@@ -291,3 +291,21 @@ curl -X POST 'http://localhost:8080/api/asset-plans/{planId}/items/{sequence}/st
 Review once using `POST /api/stock-selections/{selectionId}/review` with `APPROVED` or `REJECTED`. Every selected record preserves the Pexels source URL and creator attribution. Search/selection never downloads a clip; downloading and editing remain separate production steps.
 
 Configure `PEXELS_API_KEY` (and optionally `PEXELS_BASE_URL`). Pexels currently indicates that new API-key issuance is paused, so this integration requires an existing key. Show a prominent Pexels link and creator credit in any UI that displays results. See [Pexels API documentation](https://www.pexels.com/api/documentation/).
+
+
+### Stock Media Ingestion
+
+Downloading is an explicit operation and is allowed only after a stock selection has been approved:
+
+```bash
+curl -X POST http://localhost:8080/api/stock-selections/{selectionId}/download
+```
+
+The ingestion service accepts HTTPS download URLs hosted on `*.pexels.com`, downloads MP4 content as a stream, enforces a configurable size limit, and stores files under `STOCK_MEDIA_DIRECTORY` (default `./data/stock-media`). It records the relative storage key, content type, byte size, SHA-256 checksum and download timestamp. Repeated requests return the existing ingestion metadata rather than downloading the file again. The service does not expose local filesystem paths or automatically download on selection/review.
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `STOCK_MEDIA_DIRECTORY` | `./data/stock-media` | Persistent directory for approved stock video |
+| `STOCK_MEDIA_MAX_FILE_BYTES` | `262144000` | Maximum downloaded file size (250 MiB) |
+
+Mount the storage directory on persistent storage in production. The current MVP accepts `video/mp4` only; other formats are rejected.
