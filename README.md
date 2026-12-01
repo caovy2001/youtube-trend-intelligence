@@ -265,6 +265,6 @@ Generate an image for an eligible asset-plan item explicitly (this operation can
 - `POST /api/asset-plans/{assetPlanId}/items/{sequence}/generations`
 - `GET /api/asset-plans/{assetPlanId}/generations`
 - `GET /api/generated-media/{mediaId}`
-- `GET /api/generated-media/{mediaId}/content`
+- `GET /api/generated-media/{mediaId}/content`\n- `POST /api/generated-media/{mediaId}/review` with `{"status":"APPROVED"|"REJECTED","note":"..."}`
 
 Configure `OPENAI_API_KEY`, optional `OPENAI_IMAGE_MODEL` (default `gpt-image-2.5-flare`), `OPENAI_IMAGE_QUALITY` (default `medium`), and `GENERATED_MEDIA_DIRECTORY` (default `./data/generated-media`). Mount that directory on persistent storage in production. Image generation has no fallback and is never triggered by asset-plan creation. Generated files are drafts and require human review.
