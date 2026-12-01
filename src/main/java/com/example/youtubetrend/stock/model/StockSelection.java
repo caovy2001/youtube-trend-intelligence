@@ -28,6 +28,11 @@ public class StockSelection {
     @Column(name="review_note", columnDefinition="text") private String reviewNote;
     @Column(name="reviewed_at") private OffsetDateTime reviewedAt;
     @Column(name="created_at", nullable=false) private OffsetDateTime createdAt;
+    @Column(name="storage_key", length=500) private String storageKey;
+    @Column(name="stored_content_type", length=100) private String storedContentType;
+    @Column(name="byte_size") private Long byteSize;
+    @Column(name="sha256", length=64) private String sha256;
+    @Column(name="downloaded_at") private OffsetDateTime downloadedAt;
 
     protected StockSelection() {}
     public StockSelection(UUID planId,int sequence,long videoId,long fileId,String sourceUrl,String previewUrl,
@@ -48,9 +53,17 @@ public class StockSelection {
     public String getFileType(){return fileType;} public String getReviewStatus(){return reviewStatus;}
     public String getReviewNote(){return reviewNote;} public OffsetDateTime getReviewedAt(){return reviewedAt;}
     public OffsetDateTime getCreatedAt(){return createdAt;}
+    public String getStorageKey(){return storageKey;} public String getStoredContentType(){return storedContentType;}
+    public Long getByteSize(){return byteSize;} public String getSha256(){return sha256;}
+    public OffsetDateTime getDownloadedAt(){return downloadedAt;}
     public void review(String status,String note){
         if(!"PENDING".equals(reviewStatus)) throw new IllegalArgumentException("Stock selection has already been reviewed");
         if(!"APPROVED".equals(status)&&!"REJECTED".equals(status)) throw new IllegalArgumentException("Review status must be APPROVED or REJECTED");
         reviewStatus=status; reviewNote=note; reviewedAt=OffsetDateTime.now();
+    }
+    public void markDownloaded(String key,String contentType,long size,String checksum,OffsetDateTime at) {
+        if (!"APPROVED".equals(reviewStatus)) throw new IllegalStateException("Only approved stock selections can be downloaded");
+        if (storageKey != null) throw new IllegalStateException("Stock video has already been downloaded");
+        storageKey=key; storedContentType=contentType; byteSize=size; sha256=checksum; downloadedAt=at;
     }
 }
