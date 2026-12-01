@@ -1,6 +1,7 @@
 package com.example.youtubetrend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import com.example.youtubetrend.common.exception.ManualAiRequiredException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import java.time.OffsetDateTime;
@@ -8,6 +9,15 @@ import java.util.*;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(ManualAiRequiredException.class)
+    @ResponseStatus(HttpStatus.PRECONDITION_REQUIRED)
+    public Map<String, Object> manualAiRequired(ManualAiRequiredException ex) {
+        Map<String, Object> result = body(428, "Manual AI Required", ex.getMessage());
+        result.put("taskId", ex.getTaskId());
+        result.put("prompt", ex.getPrompt());
+        return result;
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, Object> notFound(ResourceNotFoundException ex) {

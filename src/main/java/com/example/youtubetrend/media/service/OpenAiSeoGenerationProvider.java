@@ -1,6 +1,7 @@
 package com.example.youtubetrend.media.service;
 
 import com.example.youtubetrend.script.model.VideoScript;
+import com.example.youtubetrend.common.exception.ManualAiSupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -24,7 +25,6 @@ public class OpenAiSeoGenerationProvider implements SeoGenerationProvider {
     }
 
     @Override public GeneratedSeoMetadata generate(VideoScript script) {
-        if(apiKey==null||apiKey.isBlank())throw new IllegalStateException("OPENAI_API_KEY is required for SEO generation");
         String prompt="""
             Create YouTube publishing metadata from the supplied original video script.
             Return JSON only with fields: title, description, tags, hashtags, pinnedComment.
@@ -42,13 +42,18 @@ public class OpenAiSeoGenerationProvider implements SeoGenerationProvider {
             Closing: %s
             """.formatted(script.getFormat(),script.getTitle(),script.getHook(),script.getSectionsJson(),script.getClosing());
         try {
-            String response=client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("model",model,"temperature",0.4,"response_format",Map.of("type","json_object"),
-                    "messages",List.of(Map.of("role","system","content","You are a careful YouTube SEO editor. Return valid JSON only."),
-                        Map.of("role","user","content",prompt))))
-                .retrieve().body(String.class);
-            var root=mapper.readTree(response);
-            String content=root.path("choices").path(0).path("message").path("content").asText("");
+            String content;
+            if(apiKey==null||apiKey.isBlank()){
+                content=ManualAiSupport.responseOrRequest(prompt);
+            }else{
+                String response=client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("model",model,"temperature",0.4,"response_format",Map.of("type","json_object"),
+                        "messages",List.of(Map.of("role","system","content","You are a careful YouTube SEO editor. Return valid JSON only."),
+                            Map.of("role","user","content",prompt))))
+                    .retrieve().body(String.class);
+                var root=mapper.readTree(response);
+                content=root.path("choices").path(0).path("message").path("content").asText("");
+            }
             var json=mapper.readTree(content);
             String title=json.path("title").asText("").trim();
             String description=json.path("description").asText("").trim();

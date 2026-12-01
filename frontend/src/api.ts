@@ -1,9 +1,23 @@
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+type ManualAiRequest = { taskId:string; prompt:string; resolve:(response:string)=>void };
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(API_BASE + path, {
+  const send = (taskId?:string) => fetch(API_BASE + path, {
     ...init,
-    headers: { ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...init.headers },
+    headers: { ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...init.headers, ...(taskId ? { "X-Manual-AI-Task":taskId } : {}) },
   });
+  let response = await send();
+  if (response.status === 428) {
+    const task = await response.json() as {taskId:string;prompt:string};
+    const answer = await new Promise<string>((resolve) => {
+      window.dispatchEvent(new CustomEvent<ManualAiRequest>("manual-ai-request", {detail:{...task,resolve}}));
+    });
+    if (!answer) throw new Error("Manual ChatGPT operation cancelled.");
+    const submitted = await fetch(API_BASE + "/api/ai/manual/" + encodeURIComponent(task.taskId), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({response:answer}),
+    });
+    if (!submitted.ok) throw new Error("Could not submit the ChatGPT response. Please try again.");
+    response = await send(task.taskId);
+  }
   if (!response.ok) {
     const body = await response.text();
     let message = body || response.statusText;
