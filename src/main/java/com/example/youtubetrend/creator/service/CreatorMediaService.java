@@ -58,6 +58,7 @@ public class CreatorMediaService {
 
             String mime = detectMime(file);
             validateCategoryMime(normalizedCategory, mime);
+            validateDeclaredType(file, mime);
             String checksum = checksum(file);
             Optional<CreatorMedia> existing = media.findByAssetPlanIdAndItemSequenceAndCategoryAndSha256(
                 planId, sequence, normalizedCategory, checksum);
@@ -68,8 +69,8 @@ public class CreatorMediaService {
             Path target = storageRoot.resolve(key).normalize();
             if (!target.startsWith(storageRoot)) throw new IllegalArgumentException("Invalid storage path");
             Files.createDirectories(target.getParent());
-            try (InputStream input = file.getInputStream()) { Files.copy(input, target); }
             try {
+                try (InputStream input = file.getInputStream()) { Files.copy(input, target); }
                 CreatorMedia saved = media.save(new CreatorMedia(planId, sequence, normalizedCategory,
                     safeFilename(file.getOriginalFilename()), mime, file.getSize(), checksum, key));
                 return CreatorMediaResponse.from(saved);
@@ -112,8 +113,10 @@ public class CreatorMediaService {
         if (starts(header, 0, "RIFF") && starts(header, 8, "WAVE")) return "audio/wav";
         if (starts(header, 0, "ID3") || (header[0] == (byte)0xFF && (header[1] & 0xE0) == 0xE0)) return "audio/mpeg";
         if ((header[0] & 0xFF) == 0xFF && (header[1] & 0xF6) == 0xF0) return "audio/aac";
-        if (starts(header, 0, "....ftyp")) return "audio/mp4";
-        if (starts(header, 0, "....ftyp")) return "video/mp4";
+        if (starts(header, 0, "....ftyp")) {
+            String brand = new String(header, 8, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            return Set.of("M4A ", "M4B ", "M4P ").contains(brand) ? "audio/mp4" : "video/mp4";
+        }
         if ((header[0] & 0xFF) == 0x1A && (header[1] & 0xFF) == 0x45 &&
             (header[2] & 0xFF) == 0xDF && (header[3] & 0xFF) == 0xA3) return "video/webm";
         throw new IllegalArgumentException("Unsupported or malformed media file");
@@ -125,6 +128,26 @@ public class CreatorMediaService {
         if (offset + expected.length > bytes.length) return false;
         for (int i=0;i<expected.length;i++) if (bytes[offset+i] != expected[i]) return false;
         return true;
+    }
+
+    private void validateDeclaredType(MultipartFile file, String detectedMime) {
+        String declared = file.getContentType();
+        if (declared != null && !declared.isBlank() && !declared.equalsIgnoreCase(detectedMime)
+            && !("audio/mp4".equals(detectedMime) && "video/mp4".equalsIgnoreCase(declared))) {
+            throw new IllegalArgumentException("Declared content type does not match detected media type");
+        }
+        String filename = safeFilename(file.getOriginalFilename()).toLowerCase(Locale.ROOT);
+        Set<String> allowed = switch (detectedMime) {
+            case "video/mp4" -> Set.of(".mp4", ".m4v");
+            case "video/webm" -> Set.of(".webm");
+            case "audio/mpeg" -> Set.of(".mp3");
+            case "audio/wav" -> Set.of(".wav");
+            case "audio/mp4" -> Set.of(".m4a", ".mp4");
+            case "audio/aac" -> Set.of(".aac");
+            default -> Set.of();
+        };
+        if (allowed.stream().noneMatch(filename::endsWith))
+            throw new IllegalArgumentException("File extension does not match detected media type");
     }
 
     private void validateCategoryMime(String category, String mime) {
