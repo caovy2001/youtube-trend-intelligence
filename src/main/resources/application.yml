@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:250MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:251MB}
   application:
     name: youtube-trend-intelligence
   datasource:
@@ -66,6 +70,10 @@ app:
     storage-directory: ${VIDEO_STORAGE_DIRECTORY:./data/videos}
     max-audio-bytes: ${VIDEO_MAX_AUDIO_BYTES:52428800}
 
+  creator-media:
+    storage-directory: ${CREATOR_MEDIA_DIRECTORY:./data/creator-media}
+    max-video-bytes: ${CREATOR_MEDIA_MAX_VIDEO_BYTES:262144000}
+    max-audio-bytes: ${CREATOR_MEDIA_MAX_AUDIO_BYTES:52428800}
   seo:
     openai:
       model: ${OPENAI_SEO_MODEL:gpt-4.1-mini}
