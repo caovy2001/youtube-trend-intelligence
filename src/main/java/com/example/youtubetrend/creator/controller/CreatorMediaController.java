@@ -27,6 +27,9 @@ public class CreatorMediaController {
         return service.list(planId, sequence);
     }
 
+    @GetMapping("/creator-media/{mediaId}")
+    public CreatorMediaResponse get(@PathVariable UUID mediaId) { return service.get(mediaId); }
+
     @PostMapping("/creator-media/{mediaId}/review")
     public CreatorMediaResponse review(@PathVariable UUID mediaId, @RequestBody ReviewRequest request) {
         return service.review(mediaId, request.status(), request.note());
