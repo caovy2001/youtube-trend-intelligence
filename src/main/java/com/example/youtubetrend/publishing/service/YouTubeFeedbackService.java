@@ -174,7 +174,7 @@ public class YouTubeFeedbackService {
                 recommendations.add(new FeedbackRecommendation("HOOK_AND_PACING","HIGH",
                     "Review the opening hook, time-to-value and pacing; consider a tighter cut for the next version.",
                     String.format(Locale.ROOT,"Average view duration: %.1f seconds against %d planned seconds",
-                        recent.averageViewDurationSeconds(),recentDuration(metrics))));
+                        recent.averageViewDurationSeconds(),plannedDuration)));
             }
         }
         if(recent.netSubscribers()>0) insights.add(new FeedbackInsight("SUBSCRIBER_CONVERSION","POSITIVE",
