@@ -1,0 +1,134 @@
+package com.example.youtubetrend.analysis;
+
+import com.example.youtubetrend.analysis.repository.VideoAnalysisRepository;
+import com.example.youtubetrend.channel.model.Channel;
+import com.example.youtubetrend.channel.model.VideoFormat;
+import com.example.youtubetrend.channel.repository.ChannelRepository;
+import com.example.youtubetrend.collection.model.CollectedVideo;
+import com.example.youtubetrend.collection.model.CollectionRun;
+import com.example.youtubetrend.collection.model.CollectionStatus;
+import com.example.youtubetrend.collection.repository.CollectedVideoRepository;
+import com.example.youtubetrend.collection.repository.CollectionRunRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {
+        "spring.datasource.url=jdbc:h2:mem:analysis-qa;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false",
+        "app.analysis.api-key="
+    }
+)
+@AutoConfigureTestRestTemplate
+class AiAnalysisIntegrationTest {
+    @Autowired private TestRestTemplate rest;
+    @Autowired private ChannelRepository channels;
+    @Autowired private CollectionRunRepository runs;
+    @Autowired private CollectedVideoRepository videos;
+    @Autowired private VideoAnalysisRepository analyses;
+
+    @Test
+    void shouldAnalyzeAndPersistEveryVideoInRunAndSkipAlreadyAnalyzedVideos() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        addVideo(channel.getId(), run.getId(), "analysis-video-1", "Black Holes Explained");
+        addVideo(channel.getId(), run.getId(), "analysis-video-2", "How Stars Are Born");
+
+        String url = "/api/collection-runs/" + run.getId() + "/analysis";
+        ResponseEntity<List> response = rest.postForEntity(url, null, List.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().size());
+        assertEquals(2, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+
+        Map<?, ?> saved = (Map<?, ?>) response.getBody().getFirst();
+        assertNotNull(saved.get("id"));
+        assertNotNull(saved.get("collectedVideoId"));
+        assertNotNull(saved.get("topic"));
+        assertNotNull(saved.get("summary"));
+        assertTrue(saved.get("audienceFit").toString().contains("Science"));
+        assertNotNull(saved.get("hook"));
+        assertNotNull(saved.get("contentAngle"));
+        assertEquals("RULE_BASED", saved.get("analysisProvider"));
+        assertTrue(saved.get("evidenceJson").toString().contains("No transcript analysis was performed"));
+
+        ResponseEntity<List> listed = rest.getForEntity(url, List.class);
+        assertEquals(HttpStatus.OK, listed.getStatusCode());
+        assertEquals(2, listed.getBody().size());
+
+        ResponseEntity<List> repeated = rest.postForEntity(url, null, List.class);
+        assertEquals(HttpStatus.OK, repeated.getStatusCode());
+        assertNotNull(repeated.getBody());
+        assertTrue(repeated.getBody().isEmpty());
+        assertEquals(2, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+    }
+
+    @Test
+    void shouldReturnAnEmptyListWhenRunHasNoCollectedVideos() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        String url = "/api/collection-runs/" + run.getId() + "/analysis";
+
+        ResponseEntity<List> response = rest.postForEntity(url, null, List.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().isEmpty());
+        assertTrue(analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).isEmpty());
+    }
+
+    @Test
+    void shouldReturnBadRequestForUnknownCollectionRun() {
+        UUID unknownRunId = UUID.randomUUID();
+
+        ResponseEntity<Map> response = rest.postForEntity(
+            "/api/collection-runs/" + unknownRunId + "/analysis", null, Map.class);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Collection run not found", response.getBody().get("message"));
+    }
+
+    private Channel createChannel() {
+        return channels.save(new Channel(
+            "Science Channel", "Science", "Clear science explainers",
+            18, 35, "English", "Global", 8, 15,
+            Set.of("Space", "Physics"), Set.of(VideoFormat.LONG_FORM, VideoFormat.SHORTS)
+        ));
+    }
+
+    private CollectionRun createRun(UUID channelId) {
+        CollectionRun run = new CollectionRun(channelId);
+        run.finish(CollectionStatus.COMPLETED, 1, 1, 2, 2);
+        return runs.save(run);
+    }
+
+    private void addVideo(UUID channelId, UUID runId, String videoId, String title) {
+        videos.save(new CollectedVideo(
+            channelId, runId, videoId, title, "Public metadata description for " + title,
+            "Source Channel", OffsetDateTime.now(ZoneOffset.UTC).minusDays(7),
+            "https://img.example/" + videoId + ".jpg", 25_000, 1_500, 80,
+            600, 3_500.0, 0.0632, 42.5, "science"
+        ));
+    }
+}
