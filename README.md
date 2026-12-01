@@ -325,11 +325,41 @@ Optional creator-recorded voiceover can be uploaded first:
 curl -X POST -F "file=@voiceover.mp3" http://localhost:8080/api/asset-plans/{assetPlanId}/voiceover
 ```
 
-The renderer orders visual items by sequence, creates clips at their planned durations, normalizes output to 1920x1080 (LONG_FORM) or 1080x1920 (SHORTS), concatenates them, and muxes optional voiceover audio. Audio is padded if shorter than the visual timeline. The rendered MP4 is retrieved from `GET /api/video-projects/{projectId}/content`.
+The renderer orders visual items by sequence, creates clips at their planned durations, normalizes output to 1920x1080 (LONG_FORM) or 1080x1920 (SHORTS), concatenates them, and muxes optional voiceover audio. Audio is padded if shorter than the visual timeline. Approved creator video clips and screen recordings can be used as visual timeline items; an approved creator audio upload can be explicitly selected as the plan voiceover. The rendered MP4 is retrieved from `GET /api/video-projects/{projectId}/content`.
 
 Install FFmpeg on the application host and configure `FFMPEG_PATH` if it is not on PATH. Configure `VIDEO_STORAGE_DIRECTORY` for persistent output storage. Voiceover uploads are limited to 50 MiB by default; `VIDEO_MAX_AUDIO_BYTES` changes this limit. MP3, WAV, M4A and AAC are accepted.
 
-Every visual must be approved before rendering. B-roll must also have been downloaded by the Stock Media Ingestion step. Screen recordings and unsupported asset categories are rejected until their ingestion workflows exist. This MVP renders a single continuous timeline; transitions, captions, background music mixing and multi-track editing are future increments.
+Every visual must be approved before rendering. B-roll must also have been downloaded by the Stock Media Ingestion step. Creator uploads must be approved before use. This MVP renders a single continuous timeline; transitions, captions, background music mixing and multi-track editing are future increments.
+
+### Creator-Uploaded Media
+
+Upload original video clips, screen recordings, or audio to a specific asset-plan item:
+
+```bash
+curl -X POST http://localhost:8080/api/asset-plans/{planId}/items/{sequence}/uploads \\
+  -F "category=VIDEO_CLIP" \\
+  -F "file=@clip.mp4"
+```
+
+Supported categories are `VIDEO_CLIP`, `SCREEN_RECORDING`, and `AUDIO`. The category must match the asset-plan item's category. Uploads are stored separately under `CREATOR_MEDIA_DIRECTORY` (default `./data/creator-media`), with opaque generated storage keys, detected MIME type, byte size and SHA-256 checksum. Video uploads default to a 250 MiB limit; audio uploads default to 50 MiB. Configure `CREATOR_MEDIA_MAX_VIDEO_BYTES` and `CREATOR_MEDIA_MAX_AUDIO_BYTES` to change these limits. Multipart defaults allow 250 MB per file and 251 MB per request.
+
+Review each upload once:
+
+```bash
+curl -X POST http://localhost:8080/api/creator-media/{mediaId}/review \\
+  -H "Content-Type: application/json" \\
+  -d '{"status":"APPROVED","note":"Verified original footage"}'
+```
+
+List uploads for an item with `GET /api/asset-plans/{planId}/items/{sequence}/uploads`; retrieve metadata with `GET /api/creator-media/{mediaId}` and content with `GET /api/creator-media/{mediaId}/content`. Only approved creator video and screen-recording assets can be rendered. Rendering fails if a required visual item has no approved, available source.
+
+Select an approved creator audio upload as the active voiceover explicitly:
+
+```bash
+curl -X POST http://localhost:8080/api/asset-plans/{planId}/voiceover/{mediaId}/select
+```
+
+Each selection (including replacements) is persisted in the audit history, available from `GET /api/video-projects/{projectId}/voiceover-selections`. Existing direct voiceover upload remains supported. Creator media storage must be mounted on persistent storage in production. The upload registry and voiceover selection audit are created by Flyway migrations V14 and V15. Review decisions are immutable; use a new upload when the media itself must be replaced.
 
 
 ### YouTube Thumbnail & SEO Packaging
