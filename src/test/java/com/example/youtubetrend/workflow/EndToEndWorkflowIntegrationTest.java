@@ -11,8 +11,8 @@ import com.example.youtubetrend.publishing.service.YouTubeAnalyticsApiClient;
 import com.example.youtubetrend.video.service.VideoRenderer;
 import com.example.youtubetrend.script.service.GeneratedScript;
 import com.example.youtubetrend.script.service.ScriptGenerationProvider;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -299,7 +299,7 @@ class EndToEndWorkflowIntegrationTest {
         String analyticsJson = "{\"rows\":[[\"" + latestAnalyticsDate
             + "\",120,45.5,63.2,10,2,1,3,1]]}";
         when(analyticsClient.queryVideoReport(anyString(), eq("e2e-published-001"),
-            eq(analyticsStart), eq(latestAnalyticsDate))).thenReturn(objectMapper.readTree(analyticsJson));
+            eq(analyticsStart), eq(latestAnalyticsDate))).thenReturn(jackson2ObjectMapper.readTree(analyticsJson));
         ResponseEntity<List> analytics = rest.postForEntity(
             "/api/youtube/video-projects/" + videoProjectId + "/analytics/refresh?startDate="
                 + analyticsStart + "&endDate=" + latestAnalyticsDate, null, List.class
