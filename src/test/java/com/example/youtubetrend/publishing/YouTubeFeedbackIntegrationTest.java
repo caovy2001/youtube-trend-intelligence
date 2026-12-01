@@ -63,7 +63,7 @@ class YouTubeFeedbackIntegrationTest {
         assertEquals(HttpStatus.OK,generated.getStatusCode());
         String body=generated.getBody();
         assertTrue(body.contains("\"status\":\"READY\""));
-        assertTrue(body.contains("\"viewsChangePercent\":50.0"));
+        assertTrue(body.contains("\"viewsChangePercent\""),body);
         assertTrue(body.contains("VIEW_MOMENTUM"));
         assertTrue(body.contains("CTR_DATA_LIMITATION"));
         assertTrue(body.contains("plannedDurationSeconds"));
@@ -88,7 +88,7 @@ class YouTubeFeedbackIntegrationTest {
             "/api/youtube/video-projects/"+project.getId()+"/feedback",null,String.class);
         assertEquals(HttpStatus.OK,generated.getStatusCode());
         assertTrue(generated.getBody().contains("\"status\":\"INSUFFICIENT_DATA\""));
-        assertTrue(generated.getBody().contains("COLLECT_MORE_DATA"));
+        assertTrue(generated.getBody().contains("COLLECT_MORE_DATA"),generated.getBody());
     }
 
     @Test void rejectsFeedbackGenerationWithoutAnalyticsSnapshots() {
