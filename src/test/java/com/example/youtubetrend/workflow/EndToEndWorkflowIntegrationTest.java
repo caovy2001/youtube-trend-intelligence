@@ -139,6 +139,29 @@ class EndToEndWorkflowIntegrationTest {
         );
         assertTrue(noLongerPending.getBody().isEmpty());
 
+        ResponseEntity<List> repeatedAnalysis = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/analysis", null, List.class
+        );
+        assertTrue(repeatedAnalysis.getBody().isEmpty());
+
+        ResponseEntity<List> repeatedScoring = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/topic-scores", null, List.class
+        );
+        assertTrue(repeatedScoring.getBody().isEmpty());
+
+        ResponseEntity<List> repeatedOpportunities = rest.postForEntity(
+            "/api/collection-runs/" + runId + "/opportunities?minScore=50", null, List.class
+        );
+        assertTrue(repeatedOpportunities.getBody().isEmpty());
+
+        ResponseEntity<Map> secondApproval = rest.postForEntity(
+            "/api/opportunities/" + opportunityId + "/review",
+            Map.of("status", "REJECTED", "note", "Attempt to change an approved decision"),
+            Map.class
+        );
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, secondApproval.getStatusCode());
+        assertEquals("Opportunity has already been reviewed", secondApproval.getBody().get("message"));
+
         verify(youtube, times(1)).searchVideoIds("space telescope", "VN", "vi");
         verify(youtube, times(1)).getVideos(List.of("e2e-space-001"));
     }
