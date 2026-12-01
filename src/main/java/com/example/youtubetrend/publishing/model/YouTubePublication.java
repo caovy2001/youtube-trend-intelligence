@@ -25,6 +25,7 @@ public class YouTubePublication {
     public String getPrivacyStatus(){return privacyStatus;} public String getStatus(){return status;}
     public String getErrorMessage(){return errorMessage;} public OffsetDateTime getCreatedAt(){return createdAt;}
     public OffsetDateTime getUploadedAt(){return uploadedAt;}
+    public void videoUploaded(String videoId){youtubeVideoId=videoId;status="VIDEO_UPLOADED";errorMessage=null;}
     public void uploaded(String videoId){youtubeVideoId=videoId;status="UPLOADED";uploadedAt=OffsetDateTime.now();errorMessage=null;}
     public void failed(String message){status="FAILED";errorMessage=message;}
 }
