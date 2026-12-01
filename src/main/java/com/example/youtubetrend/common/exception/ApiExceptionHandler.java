@@ -15,6 +15,7 @@ public class ApiExceptionHandler {
         Map<String, Object> result = body(428, "Manual AI Required", ex.getMessage());
         result.put("taskId", ex.getTaskId());
         result.put("prompt", ex.getPrompt());
+        result.put("kind", ex.getKind());
         return result;
     }
 

@@ -1,6 +1,7 @@
 package com.example.youtubetrend.media.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.example.youtubetrend.common.exception.ManualAiSupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -31,7 +32,7 @@ public class OpenAiImageGenerationProvider implements ImageGenerationProvider {
     @Override
     public GeneratedImage generate(String prompt, String size, String quality) {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required for image generation");
+            return new GeneratedImage(ManualAiSupport.imageOrRequest(prompt), "image/png");
         }
         try {
             String response = client.post().uri("/images/generations")
