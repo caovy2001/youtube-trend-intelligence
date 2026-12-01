@@ -9,7 +9,7 @@ import com.example.youtubetrend.common.exception.ResourceNotFoundException;
 import com.example.youtubetrend.keyword.model.Keyword;
 import com.example.youtubetrend.keyword.model.KeywordStatus;
 import com.example.youtubetrend.keyword.repository.KeywordRepository;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
