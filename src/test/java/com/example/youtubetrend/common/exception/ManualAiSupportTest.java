@@ -23,9 +23,8 @@ class ManualAiSupportTest {
         ManualAiSupport.complete(required.getTaskId(), "ChatGPT answer");
         setTaskHeader(required.getTaskId());
         assertEquals("ChatGPT answer", ManualAiSupport.responseOrRequest("ignored prompt"));
-        ManualAiRequiredException next = assertThrows(ManualAiRequiredException.class,
-            () -> ManualAiSupport.responseOrRequest("New operation"));
-        assertNotEquals(required.getTaskId(), next.getTaskId());
+        assertThrows(IllegalArgumentException.class,
+            () -> ManualAiSupport.responseOrRequest("Reusing a consumed task must fail"));
     }
 
     @Test
