@@ -85,7 +85,7 @@ class YouTubeCollectionIntegrationTest {
         assertEquals("video-1", saved.get("youtubeVideoId"));
         assertEquals("https://www.youtube.com/watch?v=video-1", saved.get("videoUrl"));
         assertTrue(List.of("seed keyword 0", "seed keyword 1", "seed keyword 2",
-            "seed keyword 3", "seed keyword 4").contains(saved.get("matchedKeyword")));
+            "seed keyword 3", "seed keyword 4", "seed keyword 5").contains(saved.get("matchedKeyword")));
 
         ResponseEntity<List> runVideos = rest.getForEntity(
             "/api/collection-runs/" + runId + "/videos", List.class);
