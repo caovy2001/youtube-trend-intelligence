@@ -55,7 +55,7 @@ class MediaGenerationIntegrationTest {
             "/api/asset-plans/" + plan.getId() + "/items/1/generations", null, Map.class);
         assertEquals(HttpStatus.CREATED, first.getStatusCode());
         assertEquals(1, first.getBody().get("version"));
-        assertEquals("DRAFT_REQUIRES_HUMAN_REVIEW", first.getBody().get("reviewStatus"));
+        assertEquals("PENDING", first.getBody().get("reviewStatus"));
         String firstId = first.getBody().get("id").toString();
 
         ResponseEntity<byte[]> content = rest.getForEntity(
