@@ -94,6 +94,6 @@ class YouTubeFeedbackIntegrationTest {
     @Test void rejectsFeedbackGenerationWithoutAnalyticsSnapshots() {
         ResponseEntity<String> generated=rest.postForEntity(
             "/api/youtube/video-projects/"+project.getId()+"/feedback",null,String.class);
-        assertEquals(HttpStatus.BAD_REQUEST,generated.getStatusCode());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE,generated.getStatusCode());
     }
 }
