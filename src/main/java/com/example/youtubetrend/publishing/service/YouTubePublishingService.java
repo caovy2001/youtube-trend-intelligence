@@ -59,7 +59,7 @@ public class YouTubePublishingService {
         states.save(new YouTubeOAuthState(state,OffsetDateTime.now().plusMinutes(10)));
         return UriComponentsBuilder.fromUriString("https://accounts.google.com/o/oauth2/v2/auth")
             .queryParam("client_id",clientId).queryParam("redirect_uri",redirectUri)
-            .queryParam("response_type","code").queryParam("scope","https://www.googleapis.com/auth/youtube.upload")
+            .queryParam("response_type","code").queryParam("scope","https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly")
             .queryParam("access_type","offline").queryParam("prompt","consent")
             .queryParam("include_granted_scopes","true").queryParam("state",state).build().encode().toUriString();
     }
