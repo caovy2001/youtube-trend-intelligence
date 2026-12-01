@@ -114,6 +114,11 @@ class VideoProductionIntegrationTest {
             "/api/asset-plans/"+plan.getId()+"/voiceover/"+audioMedia.getId()+"/select",null,Map.class);
         assertEquals(HttpStatus.OK,selected.getStatusCode());
         assertEquals(1,voiceoverSelections.findAll().size());
+        String projectId=selected.getBody().get("id").toString();
+        ResponseEntity<List> audit=rest.getForEntity(
+            "/api/video-projects/"+projectId+"/voiceover-selections",List.class);
+        assertEquals(HttpStatus.OK,audit.getStatusCode());
+        assertEquals(1,audit.getBody().size());
 
         doAnswer(inv->{Path output=inv.getArgument(3);Files.write(output,new byte[]{7,8,9});return null;})
             .when(renderer).render(anyList(),any(),anyString(),any());
