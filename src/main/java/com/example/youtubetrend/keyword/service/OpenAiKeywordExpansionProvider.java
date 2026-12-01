@@ -9,14 +9,19 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import java.util.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @Component
-@ConditionalOnProperty(name = "app.keyword.provider", havingValue = "openai")
+@ConditionalOnProperty(name = "app.keyword.provider", havingValue = "openai", matchIfMissing = true)
 public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider {
     private final RestClient client;
     private final ObjectMapper mapper;
     private final String model;
+    private final String apiKey;
 
     public OpenAiKeywordExpansionProvider(
         @Value("${app.keyword.openai.base-url}") String baseUrl,
@@ -24,17 +29,18 @@ public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider 
         @Value("${app.keyword.openai.model}") String model,
         ObjectMapper mapper
     ) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required when KEYWORD_PROVIDER=openai");
-        }
+        this.apiKey = apiKey;
         this.client = RestClient.builder().baseUrl(baseUrl)
-            .defaultHeader("Authorization", "Bearer " + apiKey).build();
+            .defaultHeader("Authorization", "Bearer " + (apiKey == null ? "" : apiKey)).build();
         this.mapper = mapper;
         this.model = model;
     }
 
     @Override
     public List<KeywordSuggestion> expand(ChannelResponse channel, List<String> seeds, int limit) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("OPENAI_API_KEY is required for Keyword Generation");
+        }
         String prompt = "Generate up to " + limit + " YouTube research keywords. "
             + "Niche: " + channel.niche() + ". Language: " + channel.targetLanguage()
             + ". Market: " + channel.targetMarket() + ". Pillars: " + channel.contentPillars()
@@ -42,17 +48,18 @@ public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider 
             + "{\"keywords\":[{\"text\":\"...\",\"type\":\"RELATED\"}]}. "
             + "Allowed types: RELATED, LONG_TAIL, QUESTION. Do not claim a keyword is trending.";
 
-        String raw = client.post().uri("/chat/completions")
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(Map.of("model", model, "temperature", 0.3,
-                "messages", List.of(
-                    Map.of("role", "system", "content", "You are a careful YouTube keyword researcher."),
-                    Map.of("role", "user", "content", prompt))))
-            .retrieve().body(String.class);
-
         try {
+            String raw = client.post().uri("/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("model", model, "temperature", 0.3,
+                    "messages", List.of(
+                        Map.of("role", "system", "content", "You are a careful YouTube keyword researcher."),
+                        Map.of("role", "user", "content", prompt))))
+                .retrieve().body(String.class);
+
             JsonNode root = mapper.readTree(raw);
             String content = root.path("choices").path(0).path("message").path("content").asText();
+            if (content.isBlank()) throw new IllegalStateException("OpenAI returned an empty keyword response");
             JsonNode items = mapper.readTree(content).path("keywords");
             List<KeywordSuggestion> result = new ArrayList<>();
             for (JsonNode item : items) {
@@ -65,8 +72,10 @@ public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider 
                 result.add(new KeywordSuggestion(text, type));
             }
             return result.stream().limit(limit).toList();
+        } catch (IllegalStateException ex) {
+            throw ex;
         } catch (Exception ex) {
-            throw new IllegalStateException("Could not parse AI keyword response", ex);
+            throw new IllegalStateException("OpenAI Keyword Generation request or response failed", ex);
         }
     }
 }
