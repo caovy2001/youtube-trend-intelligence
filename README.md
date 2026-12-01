@@ -256,3 +256,15 @@ For a collection run, execute these steps in order:
 5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.\n6. Call `POST /api/scripts/{scriptId}/asset-plans` to create the visual production brief.
 
 Migration `V3__ai_analysis_scoring_opportunities.sql` creates the analysis/scoring/opportunity tables. Migration `V4__script_generation.sql` creates versioned script storage. Migration `V5__asset_planning.sql` creates versioned asset-plan storage.
+
+
+### Media Generation (MVP)
+
+Generate an image for an eligible asset-plan item explicitly (this operation can incur OpenAI API charges):
+
+- `POST /api/asset-plans/{assetPlanId}/items/{sequence}/generations`
+- `GET /api/asset-plans/{assetPlanId}/generations`
+- `GET /api/generated-media/{mediaId}`
+- `GET /api/generated-media/{mediaId}/content`
+
+Configure `OPENAI_API_KEY`, optional `OPENAI_IMAGE_MODEL` (default `gpt-image-1`), `OPENAI_IMAGE_QUALITY` (default `medium`), and `GENERATED_MEDIA_DIRECTORY` (default `./data/generated-media`). Mount that directory on persistent storage in production. Image generation has no fallback and is never triggered by asset-plan creation. Generated files are drafts and require human review.
