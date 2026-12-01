@@ -79,7 +79,7 @@ public class YouTubeFeedbackService {
         boolean enoughData=recent.daysWithData()>=3&&previous.daysWithData()>=3;
         List<FeedbackInsight> insights=new ArrayList<>();
         List<FeedbackRecommendation> recommendations=new ArrayList<>();
-        if(enoughData) buildFeedback(metrics,insights,recommendations);
+        if(enoughData) buildFeedback(metrics,plannedDuration,insights,recommendations);
         else recommendations.add(new FeedbackRecommendation("COLLECT_MORE_DATA","INFO",
             "Collect at least three reporting days in each seven-day comparison window before drawing performance conclusions.",
             "Recent window: "+recent.daysWithData()+" days; previous window: "+previous.daysWithData()+" days"));
@@ -133,7 +133,7 @@ public class YouTubeFeedbackService {
         return previous==0?null:(current-previous)*100.0/previous;
     }
 
-    private void buildFeedback(FeedbackMetrics metrics,List<FeedbackInsight> insights,
+    private void buildFeedback(FeedbackMetrics metrics,Integer plannedDuration,List<FeedbackInsight> insights,
         List<FeedbackRecommendation> recommendations) {
         WindowSummary recent=metrics.recent(),previous=metrics.previous();
         if(metrics.viewsChangePercent()!=null) {
@@ -188,11 +188,6 @@ public class YouTubeFeedbackService {
             "Thresholds are heuristic and should be calibrated as more channel history accumulates"));
     }
 
-    private int recentDuration(FeedbackMetrics metrics) {
-        return metrics.averageViewDurationVsPlannedPercent()==null?0:
-            (int)Math.round(metrics.recent().averageViewDurationSeconds()*100.0/
-                metrics.averageViewDurationVsPlannedPercent());
-    }
 
     private YouTubeFeedbackResponse response(YouTubeFeedbackReport report) {
         try {
