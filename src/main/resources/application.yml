@@ -55,3 +55,8 @@ app:
       api-key: ${PEXELS_API_KEY:}
     storage-directory: ${STOCK_MEDIA_DIRECTORY:./data/stock-media}
     max-file-bytes: ${STOCK_MEDIA_MAX_FILE_BYTES:262144000}
+
+  video:
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    storage-directory: ${VIDEO_STORAGE_DIRECTORY:./data/videos}
+    max-audio-bytes: ${VIDEO_MAX_AUDIO_BYTES:52428800}
