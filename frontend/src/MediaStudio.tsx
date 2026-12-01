@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { API_BASE, api } from "./api";
 import { Check, Download, ExternalLink, Film, Image, Loader2, Play, RefreshCw, Search, Upload, Youtube } from "lucide-react";
 
 type RecordData = Record<string, unknown>;
@@ -18,6 +18,7 @@ export default function MediaStudio() {
   const [category,setCategory] = useState("VIDEO_CLIP");
   const [file,setFile] = useState<File|null>(null);
   const [records,setRecords] = useState<RecordData[]>([]);
+  const [uploads,setUploads] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
   const [result,setResult] = useState<unknown>(null);
