@@ -64,6 +64,7 @@ class EndToEndWorkflowIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private YouTubeApiClient youtube;
+    @MockitoBean private com.example.youtubetrend.publishing.service.YouTubeApiClient publishingYoutube;
     @MockitoBean private VideoAnalysisProvider analysisProvider;
     @MockitoBean private ImageGenerationProvider imageProvider;
     @MockitoBean private VideoRenderer videoRenderer;
@@ -268,12 +269,12 @@ class EndToEndWorkflowIntegrationTest {
         assertEquals(HttpStatus.OK, renderedContent.getStatusCode());
         assertTrue(renderedContent.getBody().length > 0);
 
-        when(youtube.exchangeAuthorizationCode("test-code", "http://localhost/oauth/callback"))
+        when(publishingYoutube.exchangeAuthorizationCode("test-code", "http://localhost/oauth/callback"))
             .thenReturn("refresh-token");
-        when(youtube.refreshAccessToken("refresh-token")).thenReturn("access-token");
-        when(youtube.uploadVideo(anyString(), anyString(), anyString(), anyList(),
+        when(publishingYoutube.refreshAccessToken("refresh-token")).thenReturn("access-token");
+        when(publishingYoutube.uploadVideo(anyString(), anyString(), anyString(), anyList(),
             eq("PRIVATE"), any(Path.class))).thenReturn("e2e-published-001");
-        doNothing().when(youtube).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
+        doNothing().when(publishingYoutube).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
         ResponseEntity<Map> authorization = rest.getForEntity("/api/youtube/oauth/authorize", Map.class);
         assertEquals(HttpStatus.OK, authorization.getStatusCode());
         String authorizationUrl = authorization.getBody().get("authorizationUrl").toString();
@@ -307,9 +308,9 @@ class EndToEndWorkflowIntegrationTest {
         Map<?, ?> snapshot = (Map<?, ?>) analytics.getBody().getFirst();
         assertEquals(120, ((Number) snapshot.get("views")).longValue());
         assertEquals(10, ((Number) snapshot.get("likes")).longValue());
-        verify(youtube, times(1)).uploadVideo(anyString(), anyString(), anyString(), anyList(),
+        verify(publishingYoutube, times(1)).uploadVideo(anyString(), anyString(), anyString(), anyList(),
             eq("PRIVATE"), any(Path.class));
-        verify(youtube, times(1)).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
+        verify(publishingYoutube, times(1)).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
         verify(analyticsClient, times(1)).queryVideoReport(anyString(), eq("e2e-published-001"),
             eq(analyticsStart), eq(latestAnalyticsDate));
 
