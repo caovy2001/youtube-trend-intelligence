@@ -14,6 +14,14 @@ public class MediaGenerationController {
     private final MediaGenerationService service;
     public MediaGenerationController(MediaGenerationService service) { this.service = service; }
 
+    @PostMapping("/asset-plans/{assetPlanId}/thumbnail")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GeneratedMediaResponse thumbnail(@PathVariable UUID assetPlanId, @RequestBody ThumbnailRequest request) {
+        return service.generateThumbnail(assetPlanId, request.prompt());
+    }
+
+    public record ThumbnailRequest(String prompt) {}
+
     @PostMapping("/asset-plans/{assetPlanId}/items/{sequence}/generations")
     @ResponseStatus(HttpStatus.CREATED)
     public GeneratedMediaResponse generate(@PathVariable UUID assetPlanId, @PathVariable int sequence) {

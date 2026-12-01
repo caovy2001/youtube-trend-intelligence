@@ -330,3 +330,24 @@ The renderer orders visual items by sequence, creates clips at their planned dur
 Install FFmpeg on the application host and configure `FFMPEG_PATH` if it is not on PATH. Configure `VIDEO_STORAGE_DIRECTORY` for persistent output storage. Voiceover uploads are limited to 50 MiB by default; `VIDEO_MAX_AUDIO_BYTES` changes this limit. MP3, WAV, M4A and AAC are accepted.
 
 Every visual must be approved before rendering. B-roll must also have been downloaded by the Stock Media Ingestion step. Screen recordings and unsupported asset categories are rejected until their ingestion workflows exist. This MVP renders a single continuous timeline; transitions, captions, background music mixing and multi-track editing are future increments.
+
+
+### YouTube Thumbnail & SEO Packaging
+
+Generate an original thumbnail for an asset plan. The service crops the generated image to the YouTube 16:9 canvas (1280×720) and saves it as a new pending review item:
+
+```bash
+curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/thumbnail \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"A curious creator looking at a surprising AI-powered workspace, cinematic lighting"}'
+```
+
+Review the returned media using the existing endpoint `POST /api/generated-media/{mediaId}/review`. Thumbnail generation uses the configured OpenAI Images API and never publishes automatically.
+
+Generate SEO metadata from the script linked to the asset plan:
+
+```bash
+curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/seo
+```
+
+The OpenAI text model creates a title (maximum 100 characters), description, tags (maximum 500 combined characters), hashtags and a pinned-comment suggestion. Metadata is versioned and starts in `PENDING`; approve or reject it with `POST /api/video-packaging/{metadataId}/review`. The metadata response links the latest approved thumbnail when one exists. Previous versions are preserved. Configure `OPENAI_SEO_MODEL` (default `gpt-4.1-mini`). All generation uses the OpenAI API only; there is no provider fallback or automatic YouTube publishing.
