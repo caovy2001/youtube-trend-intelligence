@@ -62,6 +62,7 @@ import java.nio.file.Files;
 class EndToEndWorkflowIntegrationTest {
     @Autowired private TestRestTemplate rest;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private com.fasterxml.jackson.databind.ObjectMapper jackson2ObjectMapper;
 
     @MockitoBean private YouTubeApiClient youtube;
     @MockitoBean private com.example.youtubetrend.publishing.service.YouTubeApiClient publishingYoutube;
