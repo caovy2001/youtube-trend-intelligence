@@ -21,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.ArgumentCaptor;
 import java.nio.file.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -118,8 +119,14 @@ class VideoProductionIntegrationTest {
             .when(renderer).render(anyList(),any(),anyString(),any());
         ResponseEntity<Map> rendered=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/render",null,Map.class);
         assertEquals(HttpStatus.CREATED,rendered.getStatusCode());
-        verify(renderer).render(argThat(list->list.size()==1&&list.getFirst().video()&&list.getFirst().source().equals(video)),
-            eq(audio),eq("16:9"),any());
+        ArgumentCaptor<List> clipsCaptor=ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<Path> audioCaptor=ArgumentCaptor.forClass(Path.class);
+        verify(renderer).render(clipsCaptor.capture(),audioCaptor.capture(),eq("16:9"),any());
+        assertEquals(audio,audioCaptor.getValue());
+        List<VideoClip> renderedClips=clipsCaptor.getValue();
+        assertEquals(1,renderedClips.size());
+        assertTrue(renderedClips.getFirst().video());
+        assertEquals(video,renderedClips.getFirst().source());
     }
 
     private AssetPlan savePlan(){
