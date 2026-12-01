@@ -28,22 +28,17 @@ jobs:
       - name: Generate Gradle Wrapper
         run: |
           gradle wrapper --gradle-version=9.9.1 --gradle-distribution-sha256-sum=d8a18a7a841dd5df825d35a685fad6f2d7f12ac0c280e57b67c27b4a520ba228
-          gradle wrapper
           chmod +x gradlew
 
-      - name: Update project instructions and CI
+      - name: Update README
         run: |
           sed -i 's/^gradle /\.\/gradlew /' README.md
           sed -i 's/Gradle 8\.14+ (or a compatible Gradle version for the selected JDK)/Gradle Wrapper (Gradle 9.9.1)/' README.md
-          sed -i "s/Set up Gradle 9\.4\.0/Set up Gradle Wrapper/" .github/workflows/qa.yml
-          sed -i "/gradle-version: '9\.4\.0'/d" .github/workflows/qa.yml
-          sed -i 's/gradle --version/.\/gradlew --version/g; s/gradle clean test bootJar/.\/gradlew clean test bootJar/g; s/gradle bootRun/.\/gradlew bootRun/g' .github/workflows/qa.yml
-          git rm .github/workflows/bootstrap-gradle-wrapper.yml
 
       - name: Commit wrapper files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gradlew gradlew.bat gradle/wrapper README.md .github/workflows/qa.yml
+          git add gradlew gradlew.bat gradle/wrapper README.md
           git commit -m "build: add Gradle 9.9.1 wrapper"
           git push
