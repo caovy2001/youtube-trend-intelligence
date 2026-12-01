@@ -18,6 +18,11 @@ public class VideoProductionController {
     public VideoProjectResponse voiceover(@PathVariable UUID planId,@RequestPart("file") MultipartFile file){
         return service.uploadVoiceover(planId,file);
     }
+    @PostMapping("/asset-plans/{planId}/voiceover/{mediaId}/select")
+    public VideoProjectResponse selectCreatorVoiceover(@PathVariable UUID planId,@PathVariable UUID mediaId){
+        return service.selectCreatorVoiceover(planId,mediaId);
+    }
+
     @PostMapping("/asset-plans/{planId}/render")
     @ResponseStatus(HttpStatus.CREATED)
     public VideoProjectResponse render(@PathVariable UUID planId){return service.render(planId);}
