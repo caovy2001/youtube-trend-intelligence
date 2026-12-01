@@ -1,6 +1,6 @@
 # Asset Planning — MVP Specification
 
-**Status:** Proposed next implementation phase  
+**Status:** Implemented in the MVP  
 **Depends on:** Channel Configuration, Content Opportunity, Human Approval, and Script Generation.
 
 ## Goal
@@ -47,7 +47,7 @@ An asset item may refer to a visual idea rather than a finished media file. The 
 - Generated visual prompts should avoid requesting copyrighted characters, exact living-artist styles, or deceptive depictions of real events.
 - Asset plans are drafts and are not approved production assets.
 
-## API proposal
+## Implemented API
 
 - POST /api/scripts/{scriptId}/asset-plans — create a new plan version.
 - GET /api/scripts/{scriptId}/asset-plans — list plan versions newest first.
@@ -55,7 +55,7 @@ An asset item may refer to a visual idea rather than a finished media file. The 
 
 Regeneration creates a new immutable version. It must not overwrite an earlier plan or modify the source script.
 
-## Persistence proposal
+## Persistence
 
 An asset plan should include:
 
@@ -82,6 +82,6 @@ Use a uniqueness constraint for (script_id, version). Asset items can be stored 
 
 ## Implementation boundary
 
-Recommended first increment: create a structured asset plan using the existing script's visual notes and a small set of predictable mapping rules. Keep the planner behind an interface so an OpenAI-powered planner can be added without changing the API or persistence model.
+Implemented first increment: a rule-based planner maps each script section's visual notes to a categorized asset brief. The planner is behind AssetPlanningProvider so an AI-powered planner can be added without changing the API or persistence model. Asset items and research notes are stored as structured JSON in versioned plans.
 
 Actual image/video/audio generation and stock-provider integrations should be separate follow-up work. They introduce provider choice, licensing, cost controls, and storage requirements that should not be silently assumed.
