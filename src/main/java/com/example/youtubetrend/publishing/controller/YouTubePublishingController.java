@@ -30,8 +30,15 @@ public class YouTubePublishingController {
         return service.publish(projectId,request.metadataId(),request.privacyStatus());
     }
 
+    @PostMapping("/video-projects/{projectId}/publish-public")
+    @ResponseStatus(HttpStatus.CREATED)
+    public YouTubePublicationResponse publishPublic(@PathVariable UUID projectId,@RequestBody PublicUploadRequest request){
+        return service.publishPublic(projectId,request.metadataId(),request.confirmPublic());
+    }
+
     @GetMapping("/video-projects/{projectId}/publication")
     public YouTubePublicationResponse publication(@PathVariable UUID projectId){return service.publication(projectId);}
 
     public record UploadRequest(String metadataId,String privacyStatus){}
+    public record PublicUploadRequest(String metadataId,boolean confirmPublic){}
 }
