@@ -83,7 +83,7 @@ export default function MediaStudio() {
   const createSeo = () => run("seo",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/seo`,{method:"POST"}),"SEO package generated for review.");
   const createThumbnail = () => run("thumbnail",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/thumbnail`,{method:"POST",body:JSON.stringify({prompt})}),"Thumbnail generated as a pending review item.");
   const connectYoutube = async () => {
-    const value=await run("oauth",()=>api<RecordData>("/api/youtube/oauth/authorize",{method:"POST"}));
+    const value=await run("oauth",()=>api<RecordData>("/api/youtube/oauth/authorize",{method:"POST"})) as RecordData|null;
     const url=value?.authorizationUrl;
     if(typeof url==="string") window.open(url,"_blank","noopener,noreferrer");
   };
