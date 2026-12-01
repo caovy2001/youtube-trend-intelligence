@@ -10,4 +10,6 @@ public interface CreatorMediaRepository extends JpaRepository<CreatorMedia, UUID
     List<CreatorMedia> findByAssetPlanIdAndItemSequenceOrderByCreatedAtDesc(UUID planId, int sequence);
     Optional<CreatorMedia> findByAssetPlanIdAndItemSequenceAndCategoryAndSha256(
         UUID planId, int sequence, String category, String sha256);
+    Optional<CreatorMedia> findFirstByAssetPlanIdAndItemSequenceAndCategoryAndReviewStatusOrderByCreatedAtDesc(
+        UUID planId, int sequence, String category, String reviewStatus);
 }
