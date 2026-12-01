@@ -19,6 +19,7 @@ export default function MediaStudio() {
   const [file,setFile] = useState<File|null>(null);
   const [records,setRecords] = useState<RecordData[]>([]);
   const [uploads,setUploads] = useState<RecordData[]>([]);
+  const [seoRecords,setSeoRecords] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
   const [renderedProject,setRenderedProject] = useState<RecordData|null>(null);
@@ -105,8 +106,23 @@ export default function MediaStudio() {
     const data=new FormData(); data.append("file",voice);
     return run("voiceover",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/voiceover`,{method:"POST",body:data}),"Voiceover uploaded.");
   };
-  const createSeo = () => run("seo",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/seo`,{method:"POST"}),"SEO package generated for review.");
-  const createThumbnail = () => run("thumbnail",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/thumbnail`,{method:"POST",body:JSON.stringify({prompt})}),"Thumbnail generated as a pending review item.");
+  const createSeo = async () => {
+    const value=await run("seo",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/seo`,{method:"POST"}),"SEO package generated for review.");
+    if(value && typeof value==="object") {
+      const record=value as RecordData;
+      setSeoRecords(current=>[record,...current.filter(item=>item.id!==record.id)]);
+      if(record.id) setMetadataId(String(record.id));
+    }
+  };
+  const loadSeo = async () => {
+    if(!planId.trim()) { setError("Enter an asset plan ID first."); return; }
+    const value=await run("seo-list",()=>api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/seo`));
+    if(Array.isArray(value)) setSeoRecords(value);
+  };
+  const createThumbnail = async () => {
+    const value=await run("thumbnail",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/thumbnail`,{method:"POST",body:JSON.stringify({prompt})}),"Thumbnail generated as a pending review item.");
+    if(value && typeof value==="object" && (value as RecordData).id) setMediaId(String((value as RecordData).id));
+  };
   const connectYoutube = async () => {
     const value=await run("oauth",()=>api<RecordData>("/api/youtube/oauth/authorize",{method:"POST"})) as RecordData|null;
     const url=value?.authorizationUrl;
