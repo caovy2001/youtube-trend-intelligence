@@ -1,6 +1,7 @@
 package com.example.youtubetrend.keyword.service;
 
 import com.example.youtubetrend.channel.dto.ChannelResponse;
+import com.example.youtubetrend.common.exception.ManualAiSupport;
 import com.example.youtubetrend.keyword.model.KeywordType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,9 +39,6 @@ public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider 
 
     @Override
     public List<KeywordSuggestion> expand(ChannelResponse channel, List<String> seeds, int limit) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required for Keyword Generation");
-        }
         String prompt = "Generate up to " + limit + " YouTube research keywords. "
             + "Niche: " + channel.niche() + ". Language: " + channel.targetLanguage()
             + ". Market: " + channel.targetMarket() + ". Pillars: " + channel.contentPillars()
@@ -49,16 +47,20 @@ public class OpenAiKeywordExpansionProvider implements KeywordExpansionProvider 
             + "Allowed types: RELATED, LONG_TAIL, QUESTION. Do not claim a keyword is trending.";
 
         try {
-            String raw = client.post().uri("/chat/completions")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("model", model, "temperature", 0.3,
-                    "messages", List.of(
-                        Map.of("role", "system", "content", "You are a careful YouTube keyword researcher."),
-                        Map.of("role", "user", "content", prompt))))
-                .retrieve().body(String.class);
-
-            JsonNode root = mapper.readTree(raw);
-            String content = root.path("choices").path(0).path("message").path("content").asText();
+            String content;
+            if (apiKey == null || apiKey.isBlank()) {
+                content = ManualAiSupport.responseOrRequest(prompt);
+            } else {
+                String raw = client.post().uri("/chat/completions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("model", model, "temperature", 0.3,
+                        "messages", List.of(
+                            Map.of("role", "system", "content", "You are a careful YouTube keyword researcher."),
+                            Map.of("role", "user", "content", prompt))))
+                    .retrieve().body(String.class);
+                JsonNode root = mapper.readTree(raw);
+                content = root.path("choices").path(0).path("message").path("content").asText();
+            }
             if (content.isBlank()) throw new IllegalStateException("OpenAI returned an empty keyword response");
             JsonNode items = mapper.readTree(content).path("keywords");
             List<KeywordSuggestion> result = new ArrayList<>();

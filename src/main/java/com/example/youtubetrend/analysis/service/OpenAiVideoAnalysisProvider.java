@@ -1,6 +1,7 @@
 package com.example.youtubetrend.analysis.service;
 
 import com.example.youtubetrend.channel.model.Channel;
+import com.example.youtubetrend.common.exception.ManualAiSupport;
 import com.example.youtubetrend.collection.model.CollectedVideo;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,10 +35,6 @@ public class OpenAiVideoAnalysisProvider implements VideoAnalysisProvider {
 
     @Override
     public AnalysisDraft analyze(Channel channel, CollectedVideo video) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required for AI Analysis");
-        }
-
         String prompt = """
             Analyze this public YouTube metadata for a creator research workflow.
             Channel niche: %s; description: %s; pillars: %s; target language: %s; market: %s.
@@ -50,15 +47,20 @@ public class OpenAiVideoAnalysisProvider implements VideoAnalysisProvider {
                 video.getPublishedAt());
 
         try {
-            String raw = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("model", model, "temperature", 0.2,
-                    "messages", List.of(
-                        Map.of("role", "system", "content",
-                            "You are a cautious YouTube content analyst. Metadata is not a transcript."),
-                        Map.of("role", "user", "content", prompt))))
-                .retrieve().body(String.class);
-            JsonNode root = mapper.readTree(raw);
-            String content = root.path("choices").path(0).path("message").path("content").asText();
+            String content;
+            if (apiKey == null || apiKey.isBlank()) {
+                content = ManualAiSupport.responseOrRequest(prompt);
+            } else {
+                String raw = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("model", model, "temperature", 0.2,
+                        "messages", List.of(
+                            Map.of("role", "system", "content",
+                                "You are a cautious YouTube content analyst. Metadata is not a transcript."),
+                            Map.of("role", "user", "content", prompt))))
+                    .retrieve().body(String.class);
+                JsonNode root = mapper.readTree(raw);
+                content = root.path("choices").path(0).path("message").path("content").asText();
+            }
             if (content.isBlank()) throw new IllegalStateException("OpenAI returned an empty analysis response");
             JsonNode result = mapper.readTree(content);
             return new AnalysisDraft(

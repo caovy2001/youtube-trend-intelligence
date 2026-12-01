@@ -1,6 +1,7 @@
 package com.example.youtubetrend.script.service;
 
 import com.example.youtubetrend.analysis.model.VideoAnalysis;
+import com.example.youtubetrend.common.exception.ManualAiSupport;
 import com.example.youtubetrend.channel.model.Channel;
 import com.example.youtubetrend.channel.model.VideoFormat;
 import com.example.youtubetrend.collection.model.CollectedVideo;
@@ -37,9 +38,6 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
     public GeneratedScript generate(Channel channel, ContentOpportunity opportunity,
                                     VideoAnalysis analysis, CollectedVideo source,
                                     VideoFormat format, int durationSeconds, String tone) {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("OPENAI_API_KEY is required for Script Generation");
-        }
         String formatGuidance = format == VideoFormat.LONG_FORM
             ? "Create a structured long-form narration with several substantial sections."
             : "Create a concise Shorts script: immediate hook, fast pacing, one clear idea, and concise ending.";
@@ -68,14 +66,19 @@ public class OpenAiScriptGenerationProvider implements ScriptGenerationProvider 
                 source.getDurationSeconds());
 
         try {
-            String raw = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("model", model, "temperature", 0.4,
-                    "messages", List.of(
-                        Map.of("role", "system", "content", "You are a careful YouTube scriptwriter. Output valid JSON only."),
-                        Map.of("role", "user", "content", prompt))))
-                .retrieve().body(String.class);
-            JsonNode root = mapper.readTree(raw);
-            String response = root.path("choices").path(0).path("message").path("content").asText();
+            String response;
+            if (apiKey == null || apiKey.isBlank()) {
+                response = ManualAiSupport.responseOrRequest(prompt);
+            } else {
+                String raw = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("model", model, "temperature", 0.4,
+                        "messages", List.of(
+                            Map.of("role", "system", "content", "You are a careful YouTube scriptwriter. Output valid JSON only."),
+                            Map.of("role", "user", "content", prompt))))
+                    .retrieve().body(String.class);
+                JsonNode root = mapper.readTree(raw);
+                response = root.path("choices").path(0).path("message").path("content").asText();
+            }
             JsonNode json = mapper.readTree(response);
             List<GeneratedScript.Section> sections = new ArrayList<>();
             for (JsonNode item : json.path("sections")) {

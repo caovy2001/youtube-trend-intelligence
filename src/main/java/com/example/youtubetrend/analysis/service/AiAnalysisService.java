@@ -10,6 +10,7 @@ import com.example.youtubetrend.collection.repository.CollectionRunRepository;
 import com.example.youtubetrend.collection.repository.CollectedVideoRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -25,16 +26,19 @@ public class AiAnalysisService {
     private final VideoAnalysisRepository analyses;
     private final VideoAnalysisProvider provider;
     private final ObjectMapper mapper;
+    private final boolean manualMode;
 
     public AiAnalysisService(CollectedVideoRepository videos, CollectionRunRepository runs,
         ChannelRepository channels, VideoAnalysisRepository analyses,
-        VideoAnalysisProvider provider, ObjectMapper mapper) {
+        VideoAnalysisProvider provider, ObjectMapper mapper,
+        @Value("${app.analysis.api-key:}") String apiKey) {
         this.videos = videos;
         this.runs = runs;
         this.channels = channels;
         this.analyses = analyses;
         this.provider = provider;
         this.mapper = mapper;
+        this.manualMode = apiKey == null || apiKey.isBlank();
     }
 
     @Transactional
@@ -55,7 +59,8 @@ public class AiAnalysisService {
                 ));
                 result.add(analyses.save(new VideoAnalysis(channel.getId(), run.getId(), video.getId(),
                     draft.topic(), draft.summary(), draft.audienceFit(), draft.hook(),
-                    draft.contentAngle(), draft.formatSuggestion(), evidence, "OPENAI")));
+                    draft.contentAngle(), draft.formatSuggestion(), evidence, manualMode ? "CHATGPT_MANUAL" : "OPENAI")));
+                if (manualMode) break;
             } catch (Exception ex) {
                 throw new IllegalStateException("Could not persist OpenAI video analysis", ex);
             }

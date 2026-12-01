@@ -81,7 +81,8 @@ export default function App() {
     setRuns(old=>[r,...old]); await refresh(channelId);
   },"YouTube collection finished.");
   const processRun = (run:CollectionRun) => runAction("pipeline",async()=>{
-    await api(`/api/collection-runs/${run.id}/analysis`,{method:"POST"});
+    let analyzed: unknown[];
+    do { analyzed = await api<unknown[]>(`/api/collection-runs/${run.id}/analysis`,{method:"POST"}); } while (analyzed.length > 0);
     await api(`/api/collection-runs/${run.id}/topic-scores`,{method:"POST"});
     await api(`/api/collection-runs/${run.id}/opportunities?minScore=50`,{method:"POST"});
     await refresh(channelId);

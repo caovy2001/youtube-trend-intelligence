@@ -52,3 +52,4 @@
 .generated-media-meta b{font-size:12px}
 .generated-media-meta span,.generated-media-meta small{font-size:11px;color:var(--muted,#788397);overflow-wrap:anywhere}
 .generated-media-card>.inline-actions{padding:0 12px 12px}
+\n.manual-ai-modal{width:min(760px,100%)}.manual-prompt,.manual-answer{width:100%;min-height:150px;resize:vertical;background:#101520;border:1px solid #303748;color:#d9deeb;border-radius:8px;padding:12px;font:11px/1.6 ui-monospace,SFMono-Regular,monospace}.manual-answer{min-height:190px}.manual-ai-modal label{display:grid;gap:8px;margin-top:12px}.manual-ai-modal .modal-actions{justify-content:space-between;margin-top:10px}\n
