@@ -1,0 +1,38 @@
+# React frontend
+
+React + TypeScript + Vite dashboard for the YouTube Trend Intelligence Spring Boot API.
+
+## Requirements
+- Node.js 20+
+- npm
+- Backend running at http://localhost:8080
+
+## Run locally
+From the repository root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Vite proxies `/api/*` to the Spring Boot backend at `http://localhost:8080`.
+
+To use a different backend URL during development:
+
+```bash
+API_PROXY_TARGET=http://localhost:8081 npm run dev
+```
+
+For a same-origin deployment, build with `npm run build` and serve the generated `dist/` directory behind the same host as the API. To use a separately hosted API, set `VITE_API_BASE_URL` at build time and configure CORS on the backend.
+
+## Included workflows
+- Channel profile creation and switching
+- OpenAI keyword generation
+- YouTube video collection
+- AI analysis, topic scoring and opportunity generation
+- Human approval/rejection of content opportunities
+- Script generation and asset-plan creation
+- Analytics setup guidance
+
+AI generation, YouTube collection, Pexels search and publishing still require the corresponding backend credentials. The frontend does not call paid providers directly.
