@@ -275,7 +275,7 @@ class EndToEndWorkflowIntegrationTest {
         when(publishingYoutube.uploadVideo(anyString(), anyString(), anyString(), anyList(),
             eq("PRIVATE"), any(Path.class))).thenReturn("e2e-published-001");
         doNothing().when(publishingYoutube).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
-        ResponseEntity<Map> authorization = rest.getForEntity("/api/youtube/oauth/authorize", Map.class);
+        ResponseEntity<Map> authorization = rest.postForEntity("/api/youtube/oauth/authorize", null, Map.class);
         assertEquals(HttpStatus.OK, authorization.getStatusCode());
         String authorizationUrl = authorization.getBody().get("authorizationUrl").toString();
         String state = authorizationUrl.substring(authorizationUrl.indexOf("state=") + 6);
