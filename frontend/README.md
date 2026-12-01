@@ -38,3 +38,8 @@ For a same-origin deployment, build with `npm run build` and serve the generated
 - Analytics setup guidance
 
 AI generation, YouTube collection, Pexels search and publishing still require the corresponding backend credentials. The frontend does not call paid providers directly.
+
+
+### Production pipeline tracker
+
+The Production tab now loads saved scripts for approved opportunities and the asset plans associated with each script. It reports only stages backed by persisted API records; media generation, review, rendering and publishing remain explicitly managed in Media Studio. Use Refresh to reload production history.
