@@ -19,6 +19,7 @@ export default function MediaStudio() {
   const [file,setFile] = useState<File|null>(null);
   const [records,setRecords] = useState<RecordData[]>([]);
   const [uploads,setUploads] = useState<RecordData[]>([]);
+  const [uploads,setUploads] = useState<RecordData[]>([]);
   const [stock,setStock] = useState<RecordData[]>([]);
   const [connection,setConnection] = useState<RecordData|null>(null);
   const [result,setResult] = useState<unknown>(null);
@@ -64,16 +65,31 @@ export default function MediaStudio() {
       return v;
     },"Stock clip selected. Review it before downloading.");
   };
-  const uploadCreatorMedia = () => {
+  const refreshUploads = async () => {
+    if(!planId.trim()) return;
+    try {
+      const value=await api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`);
+      setUploads(value);
+    } catch(e) { setError(message(e)); }
+  };
+  const uploadCreatorMedia = async () => {
     if(!file) { setError("Choose a media file first."); return; }
     const data=new FormData(); data.append("category",category); data.append("file",file);
-    return run("upload",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`,{method:"POST",body:data}),"Creator media uploaded for review.");
+    const value=await run("upload",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`,{method:"POST",body:data}),"Creator media uploaded for review.");
+    if(value) { setFile(null); await refreshUploads(); }
   };
-  const reviewMedia = (id:string,status:"APPROVED"|"REJECTED",kind:"generated-media"|"creator-media"|"stock-selections"|"video-packaging") =>
-    run("review-"+id,()=>api(`/api/${kind}/${encodeURIComponent(id)}/review`,{method:"POST",body:JSON.stringify({status,note:reviewNote})}),`Media marked ${status.toLowerCase()}.`);
+  const reviewMedia = async (id:string,status:"APPROVED"|"REJECTED",kind:"generated-media"|"creator-media"|"stock-selections"|"video-packaging") => {
+    const value=await run("review-"+id,()=>api(`/api/${kind}/${encodeURIComponent(id)}/review`,{method:"POST",body:JSON.stringify({status,note:reviewNote})}),`Media marked ${status.toLowerCase()}.`);
+    if(value && kind==="creator-media") await refreshUploads();
+    return value;
+  };
   const listUploads = async () => {
-    const value=await run("uploads",()=>api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`));
-    if(Array.isArray(value)) setRecords(value);
+    if(!planId.trim()) { setError("Enter an asset plan ID first."); return; }
+    await run("uploads",async()=> {
+      const value=await api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/uploads`);
+      setUploads(value);
+      return value;
+    });
   };
   const downloadStock = () => run("download",()=>api(`/api/stock-selections/${encodeURIComponent(selectionId)}/download`,{method:"POST"}),"Approved stock clip downloaded.");
   const render = () => run("render",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/render`,{method:"POST"}),"Video render requested.");
