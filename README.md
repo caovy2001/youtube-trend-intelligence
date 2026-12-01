@@ -391,3 +391,21 @@ curl -X POST http://localhost:8080/api/youtube/video-projects/{projectId}/publis
 ```
 
 Get the stored result with `GET /api/youtube/video-projects/{projectId}/publication`. The application does not publish automatically.
+
+
+## 13. YouTube Analytics & feedback data
+
+After a video is uploaded, collect daily performance metrics from the official YouTube Analytics API:
+
+```bash
+curl -X POST "http://localhost:8080/api/youtube/video-projects/{projectId}/analytics/refresh?startDate=2026-10-01&endDate=2026-10-25"
+curl "http://localhost:8080/api/youtube/video-projects/{projectId}/analytics"
+```
+
+The OAuth consent flow now requests `youtube.upload`, `yt-analytics.readonly` and `youtube.readonly`. Reconnect the channel through `POST /api/youtube/oauth/authorize` and grant the additional read-only permissions before collecting analytics.
+
+Daily snapshots include views, estimated minutes watched, average view duration, likes, comments, shares, subscribers gained and subscribers lost. Repeated refreshes update the same project/date record rather than creating duplicate daily snapshots. Collection is limited to uploaded videos and a maximum 365-day range. The end date must be at least three days old because YouTube Analytics data commonly has 48–72 hours of processing latency.
+
+Impressions and thumbnail CTR are intentionally not reported by this MVP: the YouTube Analytics API's `adImpressions` metric represents verified ad impressions, not organic thumbnail impressions, and must not be mislabeled as organic reach. Public view/like/comment counts from the Data API can be added separately later if near-real-time counters are needed.
+
+The stored daily data is the foundation for a later feedback loop that compares topic, packaging and retention outcomes. It does not automatically change scripts, thumbnails or publishing decisions.
