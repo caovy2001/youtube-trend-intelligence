@@ -49,7 +49,10 @@ export default function MediaStudio() {
   };
   useEffect(()=>{ void loadConnection(); },[]);
 
-  const generateImage = () => run("image",()=>api(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/generations`,{method:"POST"}),"Image generation requested. This may incur OpenAI API charges.");
+  const generateImage = async () => {
+    const value=await run("image",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/generations`,{method:"POST"}),"Image generation requested. This may incur OpenAI API charges.");
+    if(value && typeof value==="object") setRecords(current=>[value as RecordData,...current]);
+  };
   const searchStock = async () => {
     const value=await run("stock",()=>api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/stock-videos?query=${encodeURIComponent(query)}&orientation=${orientation}&size=medium&page=1&perPage=10`));
     if(Array.isArray(value)) setStock(value);
@@ -125,7 +128,11 @@ export default function MediaStudio() {
   };
   const createThumbnail = async () => {
     const value=await run("thumbnail",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/thumbnail`,{method:"POST",body:JSON.stringify({prompt})}),"Thumbnail generated as a pending review item.");
-    if(value && typeof value==="object" && (value as RecordData).id) setMediaId(String((value as RecordData).id));
+    if(value && typeof value==="object" && (value as RecordData).id) {
+      const record=value as RecordData;
+      setMediaId(String(record.id));
+      setRecords(current=>[record,...current.filter(item=>item.id!==record.id)]);
+    }
   };
   const connectYoutube = async () => {
     const value=await run("oauth",()=>api<RecordData>("/api/youtube/oauth/authorize",{method:"POST"})) as RecordData|null;
@@ -178,7 +185,7 @@ export default function MediaStudio() {
 
     <section className="panel"><div className="panel-heading"><div><h2>YouTube publishing</h2><p>Connect OAuth, upload privately or unlisted, then explicitly publish publicly.</p></div><span className="status">{connection?text(connection.status||connection.connected):"NOT CHECKED"}</span></div><div className="inline-actions"><button className="secondary" onClick={loadConnection} disabled={!!busy}><RefreshCw size={14}/> Refresh connection</button><button className="primary" onClick={connectYoutube} disabled={!!busy}><Youtube size={14}/> Connect YouTube</button><button className="secondary" onClick={checkPublication} disabled={!projectId||!!busy}>Check upload status</button></div><div className="media-form-grid"><label>Video project ID<input value={projectId} onChange={e=>setProjectId(e.target.value)} placeholder="Rendered video project ID"/></label><label>Approved SEO metadata ID<input value={metadataId} onChange={e=>setMetadataId(e.target.value)} placeholder="Metadata ID"/></label><label>Initial privacy<select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="PRIVATE">Private</option><option value="UNLISTED">Unlisted</option></select></label></div><div className="inline-actions"><button className="primary" onClick={publish} disabled={!projectId||!metadataId||!!busy}><Youtube size={14}/> Upload to YouTube</button><button className="reject" onClick={publishPublic} disabled={!projectId||!metadataId||!!busy}>Publish publicly</button></div>{publication&&<div className="publication-status"><b>Latest YouTube publication</b><span>Status: {text(publication.status)} · Privacy: {text(publication.privacyStatus)}</span>{Boolean(publication.errorMessage)&&<span className="error-text">{text(publication.errorMessage)}</span>}{typeof publication.youtubeUrl==="string"&&<a href={publication.youtubeUrl} target="_blank" rel="noreferrer">Open YouTube video <ExternalLink size={12}/></a>}</div>}</section>
 
-    {records.length>0&&<section className="panel"><div className="panel-heading"><div><h2>Loaded media records</h2><p>Most recent API response list.</p></div></div><div className="stock-results">{records.map((r,i)=><div className="stock-row" key={String(r.id??i)}><div><b>{text(r.fileName||r.title||r.id||"Media item")}</b><span>{text(r.status||r.reviewStatus)} · {text(r.category||r.type)}</span></div><span className="muted">{text(r.id)}</span></div>)}</div></section>}
+    {records.length>0&&<section className="panel"><div className="panel-heading"><div><h2>Generated media review</h2><p>Preview generated images and thumbnails, then approve or reject each pending item.</p></div><button className="secondary" onClick={load} disabled={!planId||!!busy}><RefreshCw size={14}/> Refresh media</button></div><div className="generated-media-grid">{records.map((r,i)=><article className="generated-media-card" key={String(r.id??i)}>{Boolean(r.contentUrl)&&<img src={API_BASE+String(r.contentUrl)} alt={text(r.prompt)}/>}<div className="generated-media-meta"><b>{text(r.mediaType||"Generated asset")} · v{text(r.version)}</b><span>{text(r.reviewStatus)} · {text(r.mimeType)} · {text(r.byteSize)} bytes</span><small>{text(r.prompt)}</small><span className="muted">ID: {text(r.id)}</span></div><div className="inline-actions review-buttons"><button className="approve" onClick={()=>reviewMedia(String(r.id),"APPROVED","generated-media")} disabled={!r.id||!!busy||r.reviewStatus!=="PENDING"}>Approve</button><button className="reject" onClick={()=>reviewMedia(String(r.id),"REJECTED","generated-media")} disabled={!r.id||!!busy||r.reviewStatus!=="PENDING"}>Reject</button></div></article>)}</div></section>}
     {result!=null&&<section className="panel"><div className="panel-heading"><div><h2>Latest API response</h2><p>Raw response from the selected backend operation.</p></div><button className="quiet-button" onClick={()=>setResult(null)}>Clear</button></div><pre className="api-result">{JSON.stringify(result,null,2)}</pre></section>}
   </div>;
 }
