@@ -89,7 +89,10 @@ class CreatorMediaIntegrationTest {
         };
         MultiValueMap<String,Object> body = new LinkedMultiValueMap<>();
         body.add("category",category);
-        body.add("file",resource);
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(MediaType.parseMediaType("video/mp4"));
+        fileHeaders.setContentDispositionFormData("file","clip.mp4");
+        body.add("file",new HttpEntity<>(resource,fileHeaders));
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         return rest.postForEntity("/api/asset-plans/"+plan.getId()+"/items/1/uploads",
