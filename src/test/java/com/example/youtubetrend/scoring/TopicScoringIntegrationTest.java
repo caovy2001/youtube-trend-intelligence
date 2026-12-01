@@ -84,7 +84,7 @@ class TopicScoringIntegrationTest {
 
         TopicScore matching = saved.stream()
             .filter(score -> score.getCollectedVideoId().equals(
-                videos.findByYoutubeVideoId("scoring-video-1").orElseThrow().getId()))
+                videos.findByCollectionRunIdOrderByOpportunityScoreDesc(run.getId()).stream()\n                    .filter(video -> video.getYoutubeVideoId().equals("scoring-video-1"))\n                    .findFirst().orElseThrow().getId()))
             .findFirst().orElseThrow();
         assertEquals(100.0, matching.getChannelFitScore(), 0.000001);
 
