@@ -73,6 +73,40 @@ public class MediaGenerationService {
         }
     }
 
+
+    @Transactional
+    public GeneratedMediaResponse generateThumbnail(UUID planId, String prompt) {
+        if (prompt == null || prompt.isBlank()) throw new IllegalArgumentException("Thumbnail prompt is required");
+        plans.findById(planId).orElseThrow(() -> new IllegalArgumentException("Asset plan not found"));
+        try {
+            String thumbnailPrompt = prompt + ". Create a YouTube thumbnail with a clear focal point, strong contrast, visual hierarchy, no logo, watermark or fabricated text.";
+            GeneratedImage generated = provider.generate(thumbnailPrompt, "1536x1024", quality);
+            if (!"image/png".equalsIgnoreCase(generated.mimeType())) throw new IllegalStateException("Image provider returned an unsupported content type");
+            java.awt.image.BufferedImage source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(generated.bytes()));
+            if (source == null) throw new IllegalStateException("Generated thumbnail is not a valid image");
+            int width=source.getWidth(), height=source.getHeight(), cropWidth=width, cropHeight=(int)Math.round(width/(16.0/9.0));
+            if(cropHeight>height){cropHeight=height;cropWidth=(int)Math.round(height*(16.0/9.0));}
+            java.awt.image.BufferedImage crop=source.getSubimage((width-cropWidth)/2,(height-cropHeight)/2,cropWidth,cropHeight);
+            java.awt.image.BufferedImage image=new java.awt.image.BufferedImage(1280,720,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D graphics=image.createGraphics();
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.drawImage(crop,0,0,1280,720,null);graphics.dispose();
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(image,"png",out);byte[] bytes=out.toByteArray();
+            Files.createDirectories(storageDirectory);
+            String key=UUID.randomUUID()+".png";Path target=storageDirectory.resolve(key).normalize();
+            if(!target.getParent().equals(storageDirectory))throw new IllegalStateException("Invalid media storage key");
+            Files.write(target,bytes,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);
+            try{
+                GeneratedMedia record=new GeneratedMedia(planId,0,media.countByAssetPlanIdAndItemSequence(planId,0)+1,
+                    thumbnailPrompt,key,"image/png",bytes.length,"OPENAI",provider.modelName(),quality,"1280x720");
+                record.setMediaType("THUMBNAIL");
+                return GeneratedMediaResponse.from(media.save(record));
+            }catch(Exception ex){Files.deleteIfExists(target);throw ex;}
+        }catch(IllegalArgumentException|IllegalStateException ex){throw ex;}
+        catch(Exception ex){throw new IllegalStateException("Could not generate YouTube thumbnail",ex);}
+    }
+
     @Transactional(readOnly = true)
     public List<GeneratedMediaResponse> list(UUID planId) {
         if (!plans.existsById(planId)) throw new IllegalArgumentException("Asset plan not found");
