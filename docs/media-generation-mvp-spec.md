@@ -95,6 +95,6 @@ The POST operation is intentionally explicit and may incur provider charges. Rep
 
 - Licensed stock-video search/download for B_ROLL.
 - Creator upload and screen-recording ingestion.
-- Human approval/rejection of generated media.
+- Human approval/rejection of generated media. **Implemented:** `POST /api/generated-media/{mediaId}/review`; each draft can be reviewed once as APPROVED or REJECTED, with an optional note.
 - Thumbnail generation and video assembly.
 - Cloud object storage (for example, S3-compatible storage) when deployment requires multiple instances.
