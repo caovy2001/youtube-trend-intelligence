@@ -54,7 +54,7 @@ class YouTubeAnalyticsIntegrationTest {
             .thenReturn(mapper.readTree("{\"rows\":[[\""+date+"\",120,450.5,135.25,12,3,2,4,1]]}"));
 
         ResponseEntity<List> refreshed=rest.postForEntity("/api/youtube/video-projects/"+project.getId()
-            +"/analytics/refresh?startDate="+date+"&endDate="+date,List.class);
+            +"/analytics/refresh?startDate="+date+"&endDate="+date,null,List.class);
         assertEquals(HttpStatus.OK,refreshed.getStatusCode());
         assertEquals(1,snapshots.count());
         assertEquals(120L,snapshots.findAll().getFirst().getViews());
