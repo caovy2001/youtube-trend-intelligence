@@ -1,6 +1,6 @@
 # YouTube Trend Intelligence – Spring Boot MVP
 
-A modular monolith implementing the first seven planned modules:
+A modular monolith implementing the first eight planned modules:
 
 1. **Channel Configuration** – create, read, update and delete channel profiles.
 2. **Keyword Engine** – expand, classify, deduplicate and persist research keywords.
@@ -9,8 +9,9 @@ A modular monolith implementing the first seven planned modules:
 5. **Topic Scoring** – rank candidate topics using an explainable weighted heuristic.
 6. **Content Opportunity List** – build a reviewable backlog linked to source videos.
 7. **Human Approval** – explicitly approve or reject opportunities before production.
+8. **Script Generation** – create versioned OpenAI-powered drafts from approved opportunities.
 
-Not implemented yet: script generation and later production/publishing modules.
+Not implemented yet: assets, video production, thumbnail/SEO and publishing modules.
 
 ## Requirements
 
@@ -36,7 +37,7 @@ export OPENAI_MODEL=gpt-4.1-mini
 gradle bootRun
 ```
 
-An OpenAI-compatible gateway can be configured with `OPENAI_BASE_URL`.
+An OpenAI-compatible gateway can be configured with `OPENAI_BASE_URL`. Script generation always requires `OPENAI_API_KEY`; it has no template fallback. Set `OPENAI_SCRIPT_MODEL` to override its model (default `gpt-4.1-mini`).
 
 ## 1. Create a channel
 
@@ -204,7 +205,28 @@ curl -X POST http://localhost:8080/api/opportunities/{opportunityId}/review \
   -d '{"status":"APPROVED","note":"Fits the channel and has a distinct angle."}'
 ```
 
-Allowed review states: `APPROVED` and `REJECTED`. A reviewed item cannot be silently reviewed again; this protects the decision history. No script is generated automatically by these modules.
+Allowed review states: `APPROVED` and `REJECTED`. A reviewed item cannot be silently reviewed again; this protects the decision history. Scripts are generated only through the explicit Script Generation API after approval.
+
+## 8. Script Generation
+
+Script generation requires `OPENAI_API_KEY`; unlike the earlier analysis module, it does not use a local/template fallback. Missing credentials or an OpenAI request/response error returns a clear service error. Set `OPENAI_BASE_URL` for an OpenAI-compatible gateway and optionally `OPENAI_SCRIPT_MODEL` (default `gpt-4.1-mini`).
+
+Generate a new immutable draft version from an approved opportunity:
+
+```bash
+curl -X POST http://localhost:8080/api/opportunities/{opportunityId}/scripts \\
+  -H 'Content-Type: application/json' \\
+  -d '{"format":"LONG_FORM"}'
+```
+
+For Shorts, use `{"format":"SHORTS"}`. Shorts defaults to 60 seconds and accepts 15–180 seconds using `targetDurationSeconds`. Long-form defaults to the channel's configured minimum duration and accepts overrides within its configured min/max range (in seconds). Both formats must be enabled in the channel profile.
+
+Other endpoints:
+
+- `GET /api/opportunities/{opportunityId}/scripts` — list versions newest first.
+- `GET /api/scripts/{scriptId}` — retrieve a full draft.
+
+Only `APPROVED` opportunities can generate scripts. Rejected and pending opportunities are blocked. Each generation creates a new version per opportunity and format; prior versions are preserved. Responses include source-video, opportunity and analysis references, model metadata, research notes and a warning that the source video/transcript was not reviewed. Scripts are drafts only: this API does not create assets or publish videos.
 
 ### Pipeline order
 
@@ -214,5 +236,6 @@ For a collection run, execute these steps in order:
 2. `POST /api/collection-runs/{runId}/topic-scores`
 3. `POST /api/collection-runs/{runId}/opportunities?minScore=50`
 4. `GET /api/channels/{channelId}/opportunities?status=PENDING`, then review selected items.
+5. For approved opportunities, call `POST /api/opportunities/{opportunityId}/scripts` with the selected format.
 
-Migration `V3__ai_analysis_scoring_opportunities.sql` creates the three new tables. Existing channel, keyword and collection tables are unchanged.
+Migration `V3__ai_analysis_scoring_opportunities.sql` creates the analysis/scoring/opportunity tables. Migration `V4__script_generation.sql` creates versioned script storage.
