@@ -7,27 +7,24 @@ import com.example.youtubetrend.video.repository.VideoProjectRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.util.UriComponentsBuilder;
 import java.time.LocalDate;
 import java.util.*;
 
 @Service
 public class YouTubeAnalyticsService {
-    private static final String METRICS="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost";
     private final YouTubePublicationRepository publications;
     private final YouTubeCredentialRepository credentials;
     private final YouTubeAnalyticsSnapshotRepository snapshots;
     private final VideoProjectRepository projects;
     private final YouTubeTokenCipher cipher;
     private final YouTubeApiClient client;
-    private final RestClient analytics=RestClient.builder().baseUrl("https://youtubeanalytics.googleapis.com/v2").build();
+    private final YouTubeAnalyticsApiClient analytics;
 
     public YouTubeAnalyticsService(YouTubePublicationRepository publications,YouTubeCredentialRepository credentials,
         YouTubeAnalyticsSnapshotRepository snapshots,VideoProjectRepository projects,YouTubeTokenCipher cipher,
-        YouTubeApiClient client) {
+        YouTubeApiClient client,YouTubeAnalyticsApiClient analytics) {
         this.publications=publications;this.credentials=credentials;this.snapshots=snapshots;
-        this.projects=projects;this.cipher=cipher;this.client=client;
+        this.projects=projects;this.cipher=cipher;this.client=client;this.analytics=analytics;
     }
 
     @Transactional
@@ -44,11 +41,7 @@ public class YouTubeAnalyticsService {
         YouTubeCredential credential=credentials.findAll().stream().findFirst()
             .orElseThrow(()->new IllegalStateException("Connect a YouTube channel with OAuth before requesting analytics"));
         String token=client.refreshAccessToken(cipher.decrypt(credential.getRefreshTokenEncrypted()));
-        String url=UriComponentsBuilder.fromPath("/reports").queryParam("ids","channel==MINE")
-            .queryParam("startDate",startDate).queryParam("endDate",endDate).queryParam("metrics",METRICS)
-            .queryParam("dimensions","day").queryParam("filters","video=="+publication.getYoutubeVideoId())
-            .queryParam("sort","day").build().encode().toUriString();
-        JsonNode report=analytics.get().uri(url).headers(h->h.setBearerAuth(token)).retrieve().body(JsonNode.class);
+        JsonNode report=analytics.queryVideoReport(token,publication.getYoutubeVideoId(),startDate,endDate);
         if(report==null||!report.path("rows").isArray())return list(projectId);
         for(JsonNode row:report.path("rows")) {
             if(row.size()<9)continue;
@@ -56,7 +49,7 @@ public class YouTubeAnalyticsService {
             YouTubeAnalyticsSnapshot snapshot=new YouTubeAnalyticsSnapshot(projectId,publication.getYoutubeVideoId(),date,
                 row.get(1).asLong(),row.get(2).asDouble(),row.get(3).asDouble(),row.get(4).asLong(),
                 row.get(5).asLong(),row.get(6).asLong(),row.get(7).asLong(),row.get(8).asLong());
-            snapshots.findByVideoProjectIdAndReportDate(projectId,date).ifPresent(snapshots::delete);
+            snapshots.findByVideoProjectIdAndReportDate(projectId,date).ifPresent(s->{snapshots.delete(s);snapshots.flush();});
             snapshots.save(snapshot);
         }
         return list(projectId);
