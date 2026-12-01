@@ -63,3 +63,8 @@ Media Studio can load saved SEO packaging versions for an asset plan, review tit
 ### Generated media review gallery
 
 Generated images and thumbnails returned by the media-generation APIs appear in a preview gallery with version, prompt, file metadata and review status. Each pending item can be approved or rejected directly; the gallery updates its saved status after review.
+
+
+### Production-to-Media Studio handoff
+
+After creating an asset plan from a saved script, the Production result provides an “Open in Media Studio” action. The asset plan ID is passed into Media Studio and its generated-media records are loaded automatically, avoiding manual ID copy/paste.
