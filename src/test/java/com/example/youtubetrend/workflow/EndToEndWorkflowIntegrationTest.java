@@ -1,6 +1,8 @@
 package com.example.youtubetrend.workflow;
 
 import com.example.youtubetrend.collection.service.YouTubeApiClient;
+import com.example.youtubetrend.analysis.service.AnalysisDraft;
+import com.example.youtubetrend.analysis.service.VideoAnalysisProvider;
 import com.example.youtubetrend.script.service.GeneratedScript;
 import com.example.youtubetrend.script.service.ScriptGenerationProvider;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,6 +48,7 @@ class EndToEndWorkflowIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private YouTubeApiClient youtube;
+    @MockitoBean private VideoAnalysisProvider analysisProvider;
     @MockitoBean private ScriptGenerationProvider scriptProvider;
 
     @Test
@@ -82,13 +85,18 @@ class EndToEndWorkflowIntegrationTest {
         Map<?, ?> collectedVideo = (Map<?, ?>) collectedVideos.getBody().getFirst();
         assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
 
+        when(analysisProvider.analyze(any(), any())).thenReturn(new AnalysisDraft(
+            "Space telescopes", "Metadata-based science topic analysis.",
+            "Potential fit for science viewers.", "What can distant galaxies reveal?",
+            "Explain the discovery through astronomy.", "LONG_FORM"
+        ));
         ResponseEntity<List> analysis = rest.postForEntity(
             "/api/collection-runs/" + runId + "/analysis", null, List.class
         );
         assertEquals(HttpStatus.OK, analysis.getStatusCode());
         assertEquals(1, analysis.getBody().size());
         Map<?, ?> analyzedVideo = (Map<?, ?>) analysis.getBody().getFirst();
-        assertEquals("RULE_BASED", analyzedVideo.get("analysisProvider"));
+        assertEquals("OPENAI", analyzedVideo.get("analysisProvider"));
         assertTrue(analyzedVideo.get("evidenceJson").toString()
             .contains("No transcript analysis was performed"));
 
