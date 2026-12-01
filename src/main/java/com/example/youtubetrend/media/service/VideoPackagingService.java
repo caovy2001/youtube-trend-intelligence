@@ -63,6 +63,11 @@ public class VideoPackagingService {
         VideoPackaging record=packaging.findById(id)
             .orElseThrow(()->new IllegalArgumentException("Video metadata not found"));
         record.review(status,note);
+        if ("APPROVED".equals(status) && record.getThumbnailMediaId() == null) {
+            media.findByAssetPlanIdOrderByCreatedAtDesc(record.getAssetPlanId()).stream()
+                .filter(m -> "THUMBNAIL".equals(m.getMediaType()) && "APPROVED".equals(m.getReviewStatus()))
+                .findFirst().ifPresent(m -> record.setThumbnailMediaId(m.getId()));
+        }
         return VideoPackagingResponse.from(record,mapper);
     }
 }
