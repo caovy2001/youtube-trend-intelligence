@@ -1,6 +1,7 @@
 package com.example.youtubetrend.stock.service;
 
 import com.example.youtubetrend.stock.dto.StockIngestionResponse;
+import com.example.youtubetrend.common.exception.ConflictException;
 import com.example.youtubetrend.stock.model.StockSelection;
 import com.example.youtubetrend.stock.repository.StockSelectionRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +41,7 @@ public class StockMediaIngestionService {
         StockSelection selection = selections.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Stock selection not found"));
         if (!"APPROVED".equals(selection.getReviewStatus()))
-            throw new IllegalStateException("Only approved stock selections can be downloaded");
+            throw new ConflictException("Only approved stock selections can be downloaded");
         if (selection.getStorageKey() != null) return StockIngestionResponse.from(selection);
         validatePexelsUrl(selection.getDownloadUrl());
         Path target = storageDirectory.resolve("stock").resolve(id + ".mp4").normalize();
