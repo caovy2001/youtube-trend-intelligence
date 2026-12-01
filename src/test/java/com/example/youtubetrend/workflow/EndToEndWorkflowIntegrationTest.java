@@ -5,6 +5,9 @@ import com.example.youtubetrend.analysis.service.AnalysisDraft;
 import com.example.youtubetrend.analysis.service.VideoAnalysisProvider;
 import com.example.youtubetrend.media.service.GeneratedImage;
 import com.example.youtubetrend.media.service.ImageGenerationProvider;
+import com.example.youtubetrend.media.service.GeneratedSeoMetadata;
+import com.example.youtubetrend.media.service.SeoGenerationProvider;
+import com.example.youtubetrend.publishing.service.YouTubeAnalyticsApiClient;
 import com.example.youtubetrend.video.service.VideoRenderer;
 import com.example.youtubetrend.script.service.GeneratedScript;
 import com.example.youtubetrend.script.service.ScriptGenerationProvider;
@@ -20,6 +23,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
+import java.nio.file.Path;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +51,11 @@ import java.nio.file.Files;
         "app.youtube.api-key=test-api-key",
         "app.youtube.keywords-per-round=5",
         "app.youtube.minimum-views=100",
-        "app.analysis.api-key="
+        "app.analysis.api-key=",
+        "app.youtube.oauth.client-id=test-client",
+        "app.youtube.oauth.client-secret=test-secret",
+        "app.youtube.oauth.redirect-uri=http://localhost/oauth/callback",
+        "app.youtube.oauth.encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
     }
 )
 @AutoConfigureTestRestTemplate
@@ -52,10 +64,13 @@ class EndToEndWorkflowIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private YouTubeApiClient youtube;
+    @MockitoBean private com.example.youtubetrend.publishing.service.YouTubeApiClient publishingYoutube;
     @MockitoBean private VideoAnalysisProvider analysisProvider;
     @MockitoBean private ImageGenerationProvider imageProvider;
     @MockitoBean private VideoRenderer videoRenderer;
     @MockitoBean private ScriptGenerationProvider scriptProvider;
+    @MockitoBean private SeoGenerationProvider seoProvider;
+    @MockitoBean private YouTubeAnalyticsApiClient analyticsClient;
 
     @Test
     void shouldRunCompleteWorkflowFromChannelSetupThroughHumanApproval() throws Exception {
@@ -189,7 +204,8 @@ class EndToEndWorkflowIntegrationTest {
 
         when(imageProvider.modelName()).thenReturn("mock-image-model");
         when(imageProvider.generate(anyString(), anyString(), anyString()))
-            .thenReturn(new GeneratedImage(new byte[] {1, 2, 3, 4}, "image/png"));
+            .thenReturn(new GeneratedImage(new byte[] {1, 2, 3, 4}, "image/png"),
+                new GeneratedImage(pngBytes(), "image/png"));
         ResponseEntity<Map> generatedMedia = rest.postForEntity(
             "/api/asset-plans/" + assetPlanId + "/items/1/generations", null, Map.class
         );
@@ -204,6 +220,37 @@ class EndToEndWorkflowIntegrationTest {
         );
         assertEquals(HttpStatus.OK, mediaApproval.getStatusCode());
         assertEquals("APPROVED", mediaApproval.getBody().get("reviewStatus"));
+
+        when(imageProvider.modelName()).thenReturn("mock-image-model");
+        ResponseEntity<Map> thumbnail = rest.postForEntity(
+            "/api/asset-plans/" + assetPlanId + "/thumbnail",
+            Map.of("prompt", "A cinematic space telescope thumbnail"), Map.class
+        );
+        assertEquals(HttpStatus.CREATED, thumbnail.getStatusCode());
+        UUID thumbnailId = UUID.fromString(thumbnail.getBody().get("id").toString());
+        ResponseEntity<Map> thumbnailApproval = rest.postForEntity(
+            "/api/generated-media/" + thumbnailId + "/review",
+            Map.of("status", "APPROVED", "note", "E2E thumbnail approved"), Map.class
+        );
+        assertEquals("APPROVED", thumbnailApproval.getBody().get("reviewStatus"));
+
+        when(seoProvider.modelName()).thenReturn("mock-seo-model");
+        when(seoProvider.generate(any())).thenReturn(new GeneratedSeoMetadata(
+            "How Space Telescopes Reveal Galaxies",
+            "A metadata-grounded science explainer about space telescopes.",
+            List.of("space telescope", "astronomy"), List.of("#space", "#astronomy"),
+            "What would you like a space telescope to discover next?"
+        ));
+        ResponseEntity<Map> seo = rest.postForEntity(
+            "/api/asset-plans/" + assetPlanId + "/seo", null, Map.class
+        );
+        assertEquals(HttpStatus.CREATED, seo.getStatusCode());
+        UUID metadataId = UUID.fromString(seo.getBody().get("id").toString());
+        ResponseEntity<Map> seoApproval = rest.postForEntity(
+            "/api/video-packaging/" + metadataId + "/review",
+            Map.of("status", "APPROVED", "note", "E2E SEO approved"), Map.class
+        );
+        assertEquals("APPROVED", seoApproval.getBody().get("reviewStatus"));
 
         doAnswer(invocation -> {
             java.nio.file.Path output = invocation.getArgument(3);
@@ -221,7 +268,53 @@ class EndToEndWorkflowIntegrationTest {
         );
         assertEquals(HttpStatus.OK, renderedContent.getStatusCode());
         assertTrue(renderedContent.getBody().length > 0);
-        verify(imageProvider, times(1)).generate(anyString(), anyString(), anyString());
+
+        when(publishingYoutube.exchangeAuthorizationCode("test-code", "http://localhost/oauth/callback"))
+            .thenReturn("refresh-token");
+        when(publishingYoutube.refreshAccessToken("refresh-token")).thenReturn("access-token");
+        when(publishingYoutube.uploadVideo(anyString(), anyString(), anyString(), anyList(),
+            eq("PRIVATE"), any(Path.class))).thenReturn("e2e-published-001");
+        doNothing().when(publishingYoutube).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
+        ResponseEntity<Map> authorization = rest.postForEntity("/api/youtube/oauth/authorize", null, Map.class);
+        assertEquals(HttpStatus.OK, authorization.getStatusCode());
+        String authorizationUrl = authorization.getBody().get("authorizationUrl").toString();
+        String state = authorizationUrl.substring(authorizationUrl.indexOf("state=") + 6);
+        ResponseEntity<Map> connected = rest.getForEntity(
+            "/api/youtube/oauth/callback?code=test-code&state=" + state, Map.class
+        );
+        assertEquals(HttpStatus.OK, connected.getStatusCode());
+        assertEquals(true, connected.getBody().get("connected"));
+
+        ResponseEntity<Map> uploaded = rest.postForEntity(
+            "/api/youtube/video-projects/" + videoProjectId + "/upload",
+            Map.of("metadataId", metadataId.toString(), "privacyStatus", "PRIVATE"), Map.class
+        );
+        assertEquals(HttpStatus.CREATED, uploaded.getStatusCode());
+        assertEquals("UPLOADED", uploaded.getBody().get("status"));
+        assertEquals("e2e-published-001", uploaded.getBody().get("youtubeVideoId"));
+
+        LocalDate latestAnalyticsDate = LocalDate.now().minusDays(3);
+        LocalDate analyticsStart = latestAnalyticsDate.minusDays(1);
+        String analyticsJson = "{\"rows\":[[\"" + latestAnalyticsDate
+            + "\",120,45.5,63.2,10,2,1,3,1]]}";
+        when(analyticsClient.queryVideoReport(anyString(), eq("e2e-published-001"),
+            eq(analyticsStart), eq(latestAnalyticsDate))).thenReturn(objectMapper.readTree(analyticsJson));
+        ResponseEntity<List> analytics = rest.postForEntity(
+            "/api/youtube/video-projects/" + videoProjectId + "/analytics/refresh?startDate="
+                + analyticsStart + "&endDate=" + latestAnalyticsDate, null, List.class
+        );
+        assertEquals(HttpStatus.OK, analytics.getStatusCode());
+        assertEquals(1, analytics.getBody().size());
+        Map<?, ?> snapshot = (Map<?, ?>) analytics.getBody().getFirst();
+        assertEquals(120, ((Number) snapshot.get("views")).longValue());
+        assertEquals(10, ((Number) snapshot.get("likes")).longValue());
+        verify(publishingYoutube, times(1)).uploadVideo(anyString(), anyString(), anyString(), anyList(),
+            eq("PRIVATE"), any(Path.class));
+        verify(publishingYoutube, times(1)).setThumbnail(anyString(), eq("e2e-published-001"), any(Path.class));
+        verify(analyticsClient, times(1)).queryVideoReport(anyString(), eq("e2e-published-001"),
+            eq(analyticsStart), eq(latestAnalyticsDate));
+
+        verify(imageProvider, times(2)).generate(anyString(), anyString(), anyString());
         verify(videoRenderer, times(1)).render(anyList(), isNull(), eq("16:9"), any());
 
         ResponseEntity<List> generatedScripts = rest.getForEntity(
@@ -260,6 +353,13 @@ class EndToEndWorkflowIntegrationTest {
         verify(youtube, times(1)).searchVideoIds("space telescope", "VN", "vi");
         verify(youtube, times(1)).getVideos(List.of("e2e-space-001"));
         verify(scriptProvider, times(1)).generate(any(), any(), any(), any(), any(), anyInt(), any());
+    }
+
+    private byte[] pngBytes() throws Exception {
+        BufferedImage image = new BufferedImage(16, 9, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        return output.toByteArray();
     }
 
     private UUID createChannel() {
