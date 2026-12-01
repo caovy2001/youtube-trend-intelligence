@@ -91,8 +91,8 @@ class YouTubePublishingIntegrationTest {
 
     @Test void rejectsUnapprovedMetadataAndRequiresExplicitPublicConfirmation() throws Exception {
         UUID projectId=prepareApprovedProject();
-        VideoPackaging draft=metadata.findAll().getFirst();
-        draft.review("REJECTED","Not accurate");metadata.save(draft);
+        VideoPackaging draft=metadata.save(new VideoPackaging(projects.findById(projectId).orElseThrow().getAssetPlanId(),2,
+            "Draft title","Draft description","[]","[]","Pinned question","OPENAI","test"));
         ResponseEntity<Map> denied=rest.postForEntity("/api/youtube/video-projects/"+projectId+"/upload",
             Map.of("metadataId",draft.getId().toString(),"privacyStatus","PRIVATE"),Map.class);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,denied.getStatusCode());
