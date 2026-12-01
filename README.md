@@ -438,4 +438,14 @@ Daily snapshots include views, estimated minutes watched, average view duration,
 
 Impressions and thumbnail CTR are intentionally not reported by this MVP: the YouTube Analytics API's `adImpressions` metric represents verified ad impressions, not organic thumbnail impressions, and must not be mislabeled as organic reach. Public view/like/comment counts from the Data API can be added separately later if near-real-time counters are needed.
 
-The stored daily data is the foundation for a later feedback loop that compares topic, packaging and retention outcomes. It does not automatically change scripts, thumbnails or publishing decisions.
+The stored daily data feeds an explainable feedback loop. Generate a report after analytics refresh:
+
+```bash
+curl -X POST http://localhost:8080/api/youtube/video-projects/{projectId}/feedback
+curl http://localhost:8080/api/youtube/video-projects/{projectId}/feedback
+curl http://localhost:8080/api/youtube/video-projects/{projectId}/feedback/history
+```
+
+The report compares the latest seven reporting days with the preceding seven days. It summarizes view momentum, engagement rate, average view duration, and net subscriber change, then produces evidence-linked recommendations. Each window needs at least three reporting days for a `READY` report; otherwise the report is marked `INSUFFICIENT_DATA`. Reports are versioned and advisory only.
+
+Important measurement limits: average view duration divided by planned script duration is a viewing-duration proxy, not an actual audience-retention curve. Organic impressions and thumbnail CTR are not collected, so the report does not attribute reach changes to a title or thumbnail. Feedback generation uses stored snapshots only; it makes no YouTube or OpenAI API calls and never changes scripts, packaging or publication settings automatically. See [the feedback-loop specification](docs/youtube-analytics-feedback-loop.md).
