@@ -19,7 +19,7 @@ public class OpenAiImageGenerationProvider implements ImageGenerationProvider {
     public OpenAiImageGenerationProvider(
         @Value("${app.media.openai.base-url:https://api.openai.com/v1}") String baseUrl,
         @Value("${app.media.openai.api-key:}") String apiKey,
-        @Value("${app.media.openai.model:gpt-image-1}") String model,
+        @Value("${app.media.openai.model:gpt-image-2.5-flare}") String model,
         ObjectMapper mapper) {
         this.apiKey = apiKey;
         this.model = model;

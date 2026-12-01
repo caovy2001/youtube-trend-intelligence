@@ -86,7 +86,7 @@ The POST operation is intentionally explicit and may incur provider charges. Rep
 
 ## Implementation notes
 
-- Implemented OpenAI Images API provider using the configured image model (default: `gpt-image-1`).
+- Implemented OpenAI Images API provider using the configured image model (default: `gpt-image-2.5-flare`).
 - Implemented explicit per-item generation, metadata persistence, local persistent-directory storage, content retrieval, and immutable regeneration versions.
 - Configure `OPENAI_API_KEY`, `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`, and `GENERATED_MEDIA_DIRECTORY`.
 - API: `POST /api/asset-plans/{assetPlanId}/items/{sequence}/generations`, `GET /api/asset-plans/{assetPlanId}/generations`, `GET /api/generated-media/{mediaId}`, and `GET /api/generated-media/{mediaId}/content`.
