@@ -1,6 +1,8 @@
 package com.example.youtubetrend.workflow;
 
 import com.example.youtubetrend.collection.service.YouTubeApiClient;
+import com.example.youtubetrend.script.service.GeneratedScript;
+import com.example.youtubetrend.script.service.ScriptGenerationProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,7 @@ class EndToEndWorkflowIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private YouTubeApiClient youtube;
+    @MockitoBean private ScriptGenerationProvider scriptProvider;
 
     @Test
     void shouldRunCompleteWorkflowFromChannelSetupThroughHumanApproval() throws Exception {
@@ -114,6 +117,14 @@ class EndToEndWorkflowIntegrationTest {
         assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
         UUID opportunityId = UUID.fromString(opportunity.get("id").toString());
 
+        ResponseEntity<Map> prematureScript = rest.postForEntity(
+            "/api/opportunities/" + opportunityId + "/scripts",
+            Map.of("format", "LONG_FORM"), Map.class
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, prematureScript.getStatusCode());
+        assertEquals("Only APPROVED opportunities can generate scripts",
+            prematureScript.getBody().get("message"));
+
         ResponseEntity<List> pending = rest.getForEntity(
             "/api/channels/" + channelId + "/opportunities?status=PENDING", List.class
         );
@@ -133,6 +144,31 @@ class EndToEndWorkflowIntegrationTest {
             "/api/channels/" + channelId + "/opportunities?status=APPROVED", List.class
         );
         assertEquals(1, approved.getBody().size());
+
+        when(scriptProvider.modelName()).thenReturn("gpt-test");
+        when(scriptProvider.generate(any(), any(), any(), any(), any(), anyInt(), any()))
+            .thenReturn(new GeneratedScript("A generated science draft", "What makes this discovery interesting?",
+                List.of(new GeneratedScript.Section("Introduction", "Narration based on saved metadata",
+                    "Use illustrative space footage", "Let's look closer.")),
+                "Subscribe for more science explainers.", List.of("Verify all factual claims.")));
+
+        ResponseEntity<Map> generatedScript = rest.postForEntity(
+            "/api/opportunities/" + opportunityId + "/scripts",
+            Map.of("format", "LONG_FORM"), Map.class
+        );
+        assertEquals(HttpStatus.CREATED, generatedScript.getStatusCode());
+        assertEquals("A generated science draft", generatedScript.getBody().get("title"));
+        assertEquals(300, generatedScript.getBody().get("targetDurationSeconds"));
+        assertEquals("OPENAI", generatedScript.getBody().get("provider"));
+        assertEquals(opportunityId.toString(), generatedScript.getBody().get("opportunityId"));
+        assertEquals("e2e-space-001", collectedVideo.get("youtubeVideoId"));
+        assertTrue(generatedScript.getBody().get("evidenceNotice").toString()
+            .contains("source video/transcript was not reviewed"));
+
+        ResponseEntity<List> generatedScripts = rest.getForEntity(
+            "/api/opportunities/" + opportunityId + "/scripts", List.class
+        );
+        assertEquals(1, generatedScripts.getBody().size());
 
         ResponseEntity<List> noLongerPending = rest.getForEntity(
             "/api/channels/" + channelId + "/opportunities?status=PENDING", List.class
@@ -164,6 +200,7 @@ class EndToEndWorkflowIntegrationTest {
 
         verify(youtube, times(1)).searchVideoIds("space telescope", "VN", "vi");
         verify(youtube, times(1)).getVideos(List.of("e2e-space-001"));
+        verify(scriptProvider, times(1)).generate(any(), any(), any(), any(), any(), anyInt(), any());
     }
 
     private UUID createChannel() {
