@@ -4,6 +4,7 @@ import com.example.youtubetrend.assets.model.AssetPlan;
 import com.example.youtubetrend.assets.repository.AssetPlanRepository;
 import com.example.youtubetrend.assets.service.AssetItem;
 import com.example.youtubetrend.creator.model.CreatorMedia;
+import com.example.youtubetrend.creator.dto.CreatorVoiceoverSelectionResponse;
 import com.example.youtubetrend.creator.model.CreatorVoiceoverSelection;
 import com.example.youtubetrend.creator.repository.CreatorMediaRepository;
 import com.example.youtubetrend.creator.repository.CreatorVoiceoverSelectionRepository;
@@ -91,6 +92,13 @@ public class VideoProductionService {
         VideoProject saved=projects.save(project);
         voiceoverSelections.save(new CreatorVoiceoverSelection(saved.getId(),selected.getId()));
         return VideoProjectResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CreatorVoiceoverSelectionResponse> voiceoverSelections(UUID projectId) {
+        if (!projects.existsById(projectId)) throw new IllegalArgumentException("Video project not found");
+        return voiceoverSelections.findByVideoProjectIdOrderBySelectedAtDesc(projectId).stream()
+            .map(CreatorVoiceoverSelectionResponse::from).toList();
     }
 
     @Transactional
