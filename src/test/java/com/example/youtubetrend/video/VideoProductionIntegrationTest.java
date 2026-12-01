@@ -57,7 +57,7 @@ class VideoProductionIntegrationTest {
         record.review("APPROVED","Looks good");
         images.save(record);
         doAnswer(inv->{Path output=inv.getArgument(3);Files.write(output,new byte[]{1,2,3,4});return null;})
-            .when(renderer).render(anyList(),any(),anyString(),any());
+            .when(renderer).render(anyList(),isNull(),anyString(),any());
         ResponseEntity<Map> response=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/render",null,Map.class);
         assertEquals(HttpStatus.CREATED,response.getStatusCode());
         assertEquals("RENDERED",response.getBody().get("status"));
