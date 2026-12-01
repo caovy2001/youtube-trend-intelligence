@@ -1,12 +1,9 @@
 package com.example.youtubetrend.assets;
 
-import com.example.youtubetrend.assets.model.AssetPlan;
 import com.example.youtubetrend.assets.repository.AssetPlanRepository;
 import com.example.youtubetrend.channel.model.VideoFormat;
 import com.example.youtubetrend.script.model.VideoScript;
 import com.example.youtubetrend.script.repository.VideoScriptRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,7 +35,6 @@ class AssetPlanningIntegrationTest {
     @Autowired private TestRestTemplate rest;
     @Autowired private VideoScriptRepository scripts;
     @Autowired private AssetPlanRepository plans;
-    @Autowired private ObjectMapper mapper;
 
     @BeforeEach
     void resetData() {
@@ -46,57 +43,61 @@ class AssetPlanningIntegrationTest {
     }
 
     @Test
-    void shouldCreateOrderedPlanVersionsAndRetrieveThem() throws Exception {
+    void shouldCreateOrderedPlanVersionsAndRetrieveThem() {
         VideoScript script = saveScript(VideoFormat.LONG_FORM, 600);
-        ResponseEntity<JsonNode> first = rest.postForEntity(
-            "/api/scripts/" + script.getId() + "/asset-plans", null, JsonNode.class);
+        ResponseEntity<Map> first = rest.postForEntity(
+            "/api/scripts/" + script.getId() + "/asset-plans", null, Map.class);
 
         assertEquals(HttpStatus.CREATED, first.getStatusCode());
-        JsonNode body = first.getBody();
+        Map<?, ?> body = first.getBody();
         assertNotNull(body);
-        assertEquals("16:9", body.path("aspectRatio").asText());
-        assertEquals(1, body.path("version").asInt());
-        assertEquals("DRAFT", body.path("status").asText());
-        assertTrue(body.path("mediaNotice").asText().contains("No image, video, audio"));
-        assertEquals(2, body.path("assets").size());
-        assertEquals(1, body.path("assets").get(0).path("sequence").asInt());
-        assertEquals("DIAGRAM", body.path("assets").get(0).path("category").asText());
-        assertEquals("SCREEN_RECORDING", body.path("assets").get(1).path("category").asText());
-        assertEquals(0, body.path("assets").get(0).path("timelineStartSeconds").asInt());
-        assertEquals(300, body.path("assets").get(1).path("timelineStartSeconds").asInt());
-        UUID firstPlanId = UUID.fromString(body.path("id").asText());
+        assertEquals("16:9", body.get("aspectRatio"));
+        assertEquals(1, body.get("version"));
+        assertEquals("DRAFT", body.get("status"));
+        assertTrue(body.get("mediaNotice").toString().contains("No image, video, audio"));
+        List<?> assets = (List<?>) body.get("assets");
+        assertEquals(2, assets.size());
+        Map<?, ?> firstAsset = (Map<?, ?>) assets.get(0);
+        Map<?, ?> secondAsset = (Map<?, ?>) assets.get(1);
+        assertEquals(1, firstAsset.get("sequence"));
+        assertEquals("DIAGRAM", firstAsset.get("category"));
+        assertEquals("SCREEN_RECORDING", secondAsset.get("category"));
+        assertEquals(0, firstAsset.get("timelineStartSeconds"));
+        assertEquals(300, secondAsset.get("timelineStartSeconds"));
+        UUID firstPlanId = UUID.fromString(body.get("id").toString());
 
-        ResponseEntity<JsonNode> second = rest.postForEntity(
-            "/api/scripts/" + script.getId() + "/asset-plans", null, JsonNode.class);
+        ResponseEntity<Map> second = rest.postForEntity(
+            "/api/scripts/" + script.getId() + "/asset-plans", null, Map.class);
         assertEquals(HttpStatus.CREATED, second.getStatusCode());
-        assertEquals(2, second.getBody().path("version").asInt());
+        assertEquals(2, second.getBody().get("version"));
 
-        ResponseEntity<JsonNode> list = rest.getForEntity(
-            "/api/scripts/" + script.getId() + "/asset-plans", JsonNode.class);
+        ResponseEntity<List> list = rest.getForEntity(
+            "/api/scripts/" + script.getId() + "/asset-plans", List.class);
         assertEquals(HttpStatus.OK, list.getStatusCode());
         assertEquals(2, list.getBody().size());
 
-        ResponseEntity<JsonNode> detail = rest.getForEntity(
-            "/api/asset-plans/" + firstPlanId, JsonNode.class);
+        ResponseEntity<Map> detail = rest.getForEntity(
+            "/api/asset-plans/" + firstPlanId, Map.class);
         assertEquals(HttpStatus.OK, detail.getStatusCode());
-        assertEquals(1, detail.getBody().path("version").asInt());
-        assertEquals(script.getId().toString(), detail.getBody().path("scriptId").asText());
+        assertEquals(1, detail.getBody().get("version"));
+        assertEquals(script.getId().toString(), detail.getBody().get("scriptId"));
         assertEquals(2, plans.count());
     }
 
     @Test
     void shouldUseVerticalAspectRatioForShortsAndRejectUnknownScripts() {
         VideoScript shorts = saveScript(VideoFormat.SHORTS, 60);
-        ResponseEntity<JsonNode> plan = rest.postForEntity(
-            "/api/scripts/" + shorts.getId() + "/asset-plans", null, JsonNode.class);
+        ResponseEntity<Map> plan = rest.postForEntity(
+            "/api/scripts/" + shorts.getId() + "/asset-plans", null, Map.class);
         assertEquals(HttpStatus.CREATED, plan.getStatusCode());
-        assertEquals("9:16", plan.getBody().path("aspectRatio").asText());
-        assertEquals("9:16", plan.getBody().path("assets").get(0).path("aspectRatio").asText());
+        assertEquals("9:16", plan.getBody().get("aspectRatio"));
+        List<?> assets = (List<?>) plan.getBody().get("assets");
+        assertEquals("9:16", ((Map<?, ?>) assets.get(0)).get("aspectRatio"));
 
-        ResponseEntity<JsonNode> unknown = rest.postForEntity(
-            "/api/scripts/" + UUID.randomUUID() + "/asset-plans", null, JsonNode.class);
+        ResponseEntity<Map> unknown = rest.postForEntity(
+            "/api/scripts/" + UUID.randomUUID() + "/asset-plans", null, Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, unknown.getStatusCode());
-        assertEquals("Script not found", unknown.getBody().path("message").asText());
+        assertEquals("Script not found", unknown.getBody().get("message"));
     }
 
     private VideoScript saveScript(VideoFormat format, int duration) {
