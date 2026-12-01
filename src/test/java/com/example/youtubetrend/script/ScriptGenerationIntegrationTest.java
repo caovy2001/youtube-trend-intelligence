@@ -13,6 +13,7 @@ import com.example.youtubetrend.scoring.repository.TopicScoreRepository;
 import com.example.youtubetrend.script.model.VideoScript;
 import com.example.youtubetrend.script.repository.VideoScriptRepository;
 import com.example.youtubetrend.script.service.*;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -53,6 +54,12 @@ class ScriptGenerationIntegrationTest {
     @Autowired private ContentOpportunityRepository opportunities;
     @Autowired private VideoScriptRepository scripts;
     @MockitoBean private ScriptGenerationProvider provider;
+
+    @BeforeEach
+    void resetTestData() {
+        scripts.deleteAll();
+        reset(provider);
+    }
 
     @Test
     void shouldBlockPendingAndRejectedOpportunities() {
