@@ -60,3 +60,7 @@ app:
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
     storage-directory: ${VIDEO_STORAGE_DIRECTORY:./data/videos}
     max-audio-bytes: ${VIDEO_MAX_AUDIO_BYTES:52428800}
+
+  seo:
+    openai:
+      model: ${OPENAI_SEO_MODEL:gpt-4.1-mini}
