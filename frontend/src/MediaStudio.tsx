@@ -6,7 +6,7 @@ type RecordData = Record<string, unknown>;
 const message = (e: unknown) => e instanceof Error ? e.message : "Request failed";
 const text = (v: unknown) => v == null ? "—" : String(v);
 
-export default function MediaStudio() {
+export default function MediaStudio({ initialPlanId = "" }: { initialPlanId?: string }) {
   const [planId,setPlanId] = useState("");
   const [sequence,setSequence] = useState("1");
   const [projectId,setProjectId] = useState("");
@@ -48,6 +48,14 @@ export default function MediaStudio() {
     if(value && typeof value==="object") setConnection(value as RecordData);
   };
   useEffect(()=>{ void loadConnection(); },[]);
+  useEffect(()=>{
+    if(!initialPlanId) return;
+    setPlanId(initialPlanId);
+    setError("");
+    void api<RecordData[]>(`/api/asset-plans/${encodeURIComponent(initialPlanId)}/generations`)
+      .then(setRecords)
+      .catch(e=>setError(message(e)));
+  },[initialPlanId]);
 
   const generateImage = async () => {
     const value=await run("image",()=>api<RecordData>(`/api/asset-plans/${encodeURIComponent(planId)}/items/${sequence}/generations`,{method:"POST"}),"Image generation requested. This may incur OpenAI API charges.");
