@@ -136,7 +136,7 @@ test("approves an opportunity and generates its script", async ({ page }) => {
   await page.getByRole("button", { name: /generate script/i }).click();
   await expect(page.getByText("Script draft generated.")).toBeVisible();
   await page.locator("nav").getByRole("button", { name: "Production" }).click();
-  await expect(page.getByText(/AI Agents: A Beginner's Guide/)).toBeVisible();
+  await expect(page.getByText("AI Agents: A Beginner's Guide", { exact: true })).toBeVisible();
 
   expect(state.requests.some(request =>
     request.method === "POST" && request.path === "/api/opportunities/opportunity-1/review" &&
