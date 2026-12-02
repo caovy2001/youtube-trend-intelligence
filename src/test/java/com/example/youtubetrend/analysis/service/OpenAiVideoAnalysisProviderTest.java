@@ -119,6 +119,7 @@ class OpenAiVideoAnalysisProviderTest {
         java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", exchange -> {
+            // Simulate one transient upstream failure before returning a successful response.
             int attempt = requests.incrementAndGet();
             byte[] body = (attempt == 1 ? "{\"error\":\"temporary\"}" : success)
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
