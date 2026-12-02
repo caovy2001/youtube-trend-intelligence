@@ -55,6 +55,46 @@ class FfmpegVideoRendererIntegrationTest {
             "Expected approximately 2 seconds, got " + duration);
     }
 
+
+    @Test
+    void combinesRealVideoAndImageClipsIntoLandscapeMp4WithoutVoiceover() throws Exception {
+        Path sourceVideo = tempDir.resolve("source.mp4");
+        Path image = tempDir.resolve("fixture.png");
+        Path output = tempDir.resolve("landscape.mp4");
+
+        run(List.of(ffmpeg, "-y", "-f", "lavfi", "-i",
+            "testsrc=size=160x90:rate=30:duration=1", "-an", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", sourceVideo.toString()));
+        run(List.of(ffmpeg, "-y", "-f", "lavfi", "-i", "color=c=red:s=160x90:d=1",
+            "-frames:v", "1", image.toString()));
+
+        FfmpegVideoRenderer renderer = new FfmpegVideoRenderer(ffmpeg);
+        renderer.render(List.of(
+            new VideoClip(1, sourceVideo, true, 1),
+            new VideoClip(2, image, false, 1)
+        ), null, "16:9", output);
+
+        assertTrue(Files.isRegularFile(output), "FFmpeg did not create the output file");
+        assertTrue(Files.size(output) > 1_000, "Rendered MP4 is unexpectedly small");
+
+        String probe = run(List.of(ffprobe, "-v", "error", "-show_entries",
+            "stream=codec_type,codec_name,width,height,r_frame_rate:format=duration",
+            "-of", "default=noprint_wrappers=1", output.toString()));
+
+        assertTrue(probe.contains("codec_name=h264"), "Expected H.264 video stream: " + probe);
+        assertTrue(probe.contains("width=1920"), "Expected landscape width 1920: " + probe);
+        assertTrue(probe.contains("height=1080"), "Expected landscape height 1080: " + probe);
+        assertFalse(probe.contains("codec_type=audio"), "Unexpected audio stream: " + probe);
+
+        double duration = probe.lines()
+            .filter(line -> line.startsWith("duration="))
+            .map(line -> Double.parseDouble(line.substring("duration=".length())))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("ffprobe did not report media duration: " + probe));
+        assertTrue(duration >= 1.9 && duration <= 2.2,
+            "Expected approximately 2 seconds from two clips, got " + duration);
+    }
+
     @Test
     void rejectsEmptyClipListBeforeStartingFfmpeg() {
         FfmpegVideoRenderer renderer = new FfmpegVideoRenderer(ffmpeg);
