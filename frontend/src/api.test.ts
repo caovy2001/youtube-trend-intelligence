@@ -39,7 +39,7 @@ describe("api client", () => {
 
   it("completes the manual text-AI handshake after HTTP 428", async () => {
     const dispatchEvent = vi.fn((event: CustomEvent) => {
-      event.detail.resolve({ response: "Mocked ChatGPT response" });
+      (event as CustomEvent<{ resolve: (value: { response: string }) => void }>).detail.resolve({ response: "Mocked ChatGPT response" });
       return true;
     });
     vi.stubGlobal("window", { dispatchEvent });
@@ -66,7 +66,7 @@ describe("api client", () => {
   it("uploads a mocked image before retrying a manual image-AI task", async () => {
     const image = new File(["mock-image"], "thumbnail.png", { type: "image/png" });
     const dispatchEvent = vi.fn((event: CustomEvent) => {
-      event.detail.resolve({ file: image });
+      (event as CustomEvent<{ resolve: (value: { file: File }) => void }>).detail.resolve({ file: image });
       return true;
     });
     vi.stubGlobal("window", { dispatchEvent });
@@ -90,7 +90,7 @@ describe("api client", () => {
   it("fails safely when the manual text task is cancelled", async () => {
     vi.stubGlobal("window", {
       dispatchEvent: (event: CustomEvent) => {
-        event.detail.resolve({});
+        (event as CustomEvent<{ resolve: (value: Record<string, never>) => void }>).detail.resolve({});
         return true;
       },
     });
