@@ -86,6 +86,47 @@ class CreatorMediaIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST,upload(new byte[]{1,2,3,4},"VIDEO_CLIP").getStatusCode());
     }
 
+
+    @Test void rejectsInvalidSequenceAndUnsupportedCategory() {
+        assertEquals(HttpStatus.BAD_REQUEST, upload(new byte[]{0,0,0,24,'f','t','y','p','i','s','o','m',0,0,0,0},"UNKNOWN").getStatusCode());
+
+        ByteArrayResource resource = new ByteArrayResource(
+            new byte[]{0,0,0,24,'f','t','y','p','i','s','o','m',0,0,0,0}) {
+            @Override public String getFilename() { return "clip.mp4"; }
+        };
+        MultiValueMap<String,Object> body = new LinkedMultiValueMap<>();
+        body.add("category","VIDEO_CLIP");
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(MediaType.parseMediaType("video/mp4"));
+        fileHeaders.setContentDispositionFormData("file","clip.mp4");
+        body.add("file",new HttpEntity<>(resource,fileHeaders));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        ResponseEntity<String> negativeSequence = rest.postForEntity(
+            "/api/asset-plans/"+plan.getId()+"/items/0/uploads",
+            new HttpEntity<>(body,headers),String.class);
+        assertEquals(HttpStatus.BAD_REQUEST,negativeSequence.getStatusCode());
+    }
+
+    @Test void rejectsUploadWhenDeclaredMimeDoesNotMatchDetectedContent() {
+        byte[] mp4 = new byte[]{0,0,0,24,'f','t','y','p','i','s','o','m',0,0,0,0};
+        ByteArrayResource resource = new ByteArrayResource(mp4) {
+            @Override public String getFilename() { return "clip.mp4"; }
+        };
+        MultiValueMap<String,Object> body = new LinkedMultiValueMap<>();
+        body.add("category","VIDEO_CLIP");
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(MediaType.parseMediaType("video/webm"));
+        fileHeaders.setContentDispositionFormData("file","clip.mp4");
+        body.add("file",new HttpEntity<>(resource,fileHeaders));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        ResponseEntity<String> result = rest.postForEntity(
+            "/api/asset-plans/"+plan.getId()+"/items/1/uploads",
+            new HttpEntity<>(body,headers),String.class);
+        assertEquals(HttpStatus.BAD_REQUEST,result.getStatusCode());
+    }
+
     private ResponseEntity<String> upload(byte[] bytes,String category) {
         ByteArrayResource resource = new ByteArrayResource(bytes) {
             @Override public String getFilename() { return "clip.mp4"; }
