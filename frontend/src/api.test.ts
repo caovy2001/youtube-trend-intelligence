@@ -102,4 +102,54 @@ describe("api client", () => {
     await expect(api("/api/scripts/generate")).rejects.toThrow("Manual ChatGPT operation cancelled");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+
+  it("does not retry the original request when manual text submission fails", async () => {
+    vi.stubGlobal("window", {
+      dispatchEvent: (event: CustomEvent) => {
+        (event as CustomEvent<{ resolve: (value: { response: string }) => void }>).detail.resolve({ response: "Mock answer" });
+        return true;
+      },
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ taskId: "task-submit-fail", prompt: "Generate", kind: "TEXT" }, 428))
+      .mockResolvedValueOnce(response({ message: "Rejected response" }, 400));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api("/api/scripts/generate")).rejects.toThrow("Could not submit the ChatGPT response");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry an image task when the user cancels the upload", async () => {
+    vi.stubGlobal("window", {
+      dispatchEvent: (event: CustomEvent) => {
+        (event as CustomEvent<{ resolve: (value: Record<string, never>) => void }>).detail.resolve({});
+        return true;
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      response({ taskId: "task-image-cancel", prompt: "Create an image", kind: "IMAGE" }, 428),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api("/api/thumbnails")).rejects.toThrow("Manual image generation cancelled");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces a failed retry after a successful manual text submission", async () => {
+    vi.stubGlobal("window", {
+      dispatchEvent: (event: CustomEvent) => {
+        (event as CustomEvent<{ resolve: (value: { response: string }) => void }>).detail.resolve({ response: "Mock answer" });
+        return true;
+      },
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ taskId: "task-retry-fail", prompt: "Generate", kind: "TEXT" }, 428))
+      .mockResolvedValueOnce(response({ accepted: true }))
+      .mockResolvedValueOnce(response({ message: "Provider timeout" }, 504));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api("/api/scripts/generate")).rejects.toThrow("HTTP 504: Provider timeout");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
 });
