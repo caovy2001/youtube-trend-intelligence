@@ -155,4 +155,4 @@ class OpenAiVideoAnalysisProviderTest {
             server.stop(0);
         }
     }
-}\n
+}}
