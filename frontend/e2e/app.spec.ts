@@ -110,7 +110,7 @@ test("creates a channel from the onboarding modal", async ({ page }) => {
 test("generates and displays keyword ideas", async ({ page }) => {
   const state = await mockApi(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Research" }).click();
+  await page.locator("nav").getByRole("button", { name: "Research" }).click();
 
   await page.getByPlaceholder(/e.g. AI agents/i).fill("AI");
   await page.getByRole("button", { name: /generate ideas/i }).click();
@@ -129,7 +129,7 @@ test("approves an opportunity and generates its script", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "How AI Agents Will Change Everyday Work" })).toBeVisible();
   await page.getByPlaceholder(/add a review note/i).fill("Good fit for the Vietnamese audience.");
-  await page.getByRole("button", { name: /approve/i }).click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
 
   await expect(page.getByText("APPROVED")).toBeVisible();
   await expect(page.getByRole("button", { name: /generate script/i })).toBeVisible();
