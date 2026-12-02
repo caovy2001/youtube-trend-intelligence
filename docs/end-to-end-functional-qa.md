@@ -43,6 +43,32 @@ Dedicated backend integration tests cover YouTube collection, AI analysis, media
 
 Mock tests do **not** prove live provider credentials, quotas, account permissions, current API availability, real upload behavior, codec compatibility or visual quality. Live smoke tests must be run separately against explicitly configured sandbox/test accounts and must never publish publicly without operator confirmation.
 
+## Workflow reliability and recovery coverage
+
+The automated workflow suite also checks failure boundaries and retry safety:
+
+| Failure or guard | Expected behavior | Automated coverage |
+|---|---|---|
+| YouTube collection provider throws a quota error | Persist a FAILED collection run with a reason; a later run can complete | `CollectionFailureRecoveryIntegrationTest` |
+| Script generation before human approval | Reject the request and do not create a script | `EndToEndWorkflowIntegrationTest` |
+| Repeated analysis, scoring or opportunity generation | Do not create duplicate records | `EndToEndWorkflowIntegrationTest` |
+| Re-review an already approved opportunity | Reject the conflicting second decision | `EndToEndWorkflowIntegrationTest` |
+| Render without approved visual assets | Reject rendering and do not invoke the renderer | `VideoProductionIntegrationTest` |
+| YouTube thumbnail upload fails after the video upload succeeded | Keep the returned YouTube video ID; retry thumbnail setup without uploading a duplicate video | `YouTubePublishingIntegrationTest` |
+| Repeat a successful YouTube upload request | Return the existing publication and do not upload twice | `YouTubePublishingIntegrationTest` |
+| Attempt public publishing without explicit confirmation | Reject before calling the YouTube provider | `YouTubePublishingIntegrationTest` |
+
+The end-to-end happy path also verifies the state transitions `PENDING → APPROVED` for opportunities, generated media and SEO packaging; video rendering; a mocked OAuth connection; a PRIVATE YouTube upload; and Analytics persistence.
+
+## What this suite does not prove
+
+- YouTube, OpenAI, Pexels and image-provider calls are mocked in CI. No real credentials, paid requests or public uploads are used.
+- The renderer is mocked in the workflow integration test. A non-empty output file is verified, but real FFmpeg codec compatibility, audio/video synchronization, duration and visual quality are not.
+- The YouTube upload test verifies application orchestration and retry behavior, not YouTube's live processing or playback.
+- PostgreSQL 17 is used by the CI application smoke test; most focused integration tests use isolated H2 databases in PostgreSQL compatibility mode.
+
+A separate opt-in sandbox validation should be used before production: real OAuth connection, PRIVATE/UNLISTED upload to a test channel, processing/playback verification, thumbnail verification and Analytics read-back. Public publishing must remain a separately confirmed operator action.
+
 ## Local commands
 
 Backend:
