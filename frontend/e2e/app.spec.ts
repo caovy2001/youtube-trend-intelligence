@@ -147,3 +147,40 @@ test("approves an opportunity and generates its script", async ({ page }) => {
     request.method === "POST" && request.path === "/api/opportunities/opportunity-1/scripts",
   )).toBeTruthy();
 });
+
+
+test("completes the manual ChatGPT text handoff in the browser", async ({ page }) => {
+  const state = await mockApi(page);
+  let scriptAttempts = 0;
+  await page.route("**/api/opportunities/opportunity-1/scripts", async route => {
+    scriptAttempts += 1;
+    if (scriptAttempts === 1) {
+      return route.fulfill({
+        status: 428,
+        contentType: "application/json",
+        body: JSON.stringify({ taskId: "manual-e2e-1", prompt: "Write a beginner-friendly video script", kind: "TEXT" }),
+      });
+    }
+    return route.continue();
+  });
+  await page.route("**/api/ai/manual/manual-e2e-1", async route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ response: "A complete mocked ChatGPT script." });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accepted: true }) });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Opportunities" }).click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.getByText("APPROVED")).toBeVisible();
+  await page.getByRole("button", { name: /generate script/i }).click();
+
+  await expect(page.getByRole("heading", { name: "AI response required" })).toBeVisible();
+  await expect(page.locator(".manual-prompt")).toHaveValue("Write a beginner-friendly video script");
+  await page.getByLabel("ChatGPT response").fill("A complete mocked ChatGPT script.");
+  await page.getByRole("button", { name: "Submit response" }).click();
+
+  await expect(page.getByText("Script draft generated.")).toBeVisible();
+  expect(scriptAttempts).toBe(2);
+  expect(state.requests.some(request => request.path === "/api/ai/manual/manual-e2e-1")).toBeFalsy();
+});
