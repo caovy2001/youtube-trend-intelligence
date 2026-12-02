@@ -61,15 +61,17 @@ public class OpenAiVideoAnalysisProvider implements VideoAnalysisProvider {
                 JsonNode root = mapper.readTree(raw);
                 content = root.path("choices").path(0).path("message").path("content").asText();
             }
-            if (content.isBlank()) throw new IllegalStateException("OpenAI returned an empty analysis response");
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned an empty analysis response");
+            }
             JsonNode result = mapper.readTree(content);
             return new AnalysisDraft(
                 required(result, "topic", 300),
                 required(result, "summary", 6000),
-                required(result, "audienceFit", 1000),
-                required(result, "hook", 1000),
-                required(result, "contentAngle", 1000),
-                required(result, "formatSuggestion", 200)
+                required(result, "audienceFit", 12000),
+                required(result, "hook", 12000),
+                required(result, "contentAngle", 12000),
+                required(result, "formatSuggestion", 12000)
             );
         } catch (IllegalStateException ex) {
             throw ex;
@@ -78,10 +80,27 @@ public class OpenAiVideoAnalysisProvider implements VideoAnalysisProvider {
         }
     }
 
-    private String required(JsonNode node, String field, int max) {
-        String value = node.path(field).asText("").trim();
-        if (value.isBlank()) throw new IllegalStateException("OpenAI analysis response is missing " + field);
-        return clean(value, max);
+    private String required(JsonNode node, String field, int max) throws Exception {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || value.isMissingNode()) {
+            throw new IllegalStateException("OpenAI analysis response is missing " + field);
+        }
+
+        String text;
+        if (value.isContainerNode()) {
+            text = mapper.writeValueAsString(value);
+            if (text.length() > max) {
+                throw new IllegalStateException("OpenAI analysis response field " + field
+                    + " exceeds the maximum length of " + max);
+            }
+        } else {
+            text = value.asText("").trim();
+            if (text.isBlank()) {
+                throw new IllegalStateException("OpenAI analysis response is missing " + field);
+            }
+            text = clean(text, max);
+        }
+        return text;
     }
 
     private String clean(String value, int max) {
