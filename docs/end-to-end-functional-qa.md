@@ -1,6 +1,15 @@
 # End-to-End Functional QA
 
-## Automated pipeline scenario
+## CI quality gates
+
+Every pull request targeting `main` runs two independent required-to-pass jobs:
+
+- **Frontend:** deterministic mock API tests for HTTP success/errors, empty responses, manual AI text/image handshakes and cancellation, followed by a production TypeScript/Vite build.
+- **Backend:** the complete Java test suite with mock external providers, a packaged Spring Boot application, and a PostgreSQL 17-backed startup/API smoke test.
+
+The CI workflow never needs paid provider credentials. External provider calls are replaced with deterministic fixtures/mocks in automated tests.
+
+## Backend end-to-end scenario
 
 `EndToEndWorkflowIntegrationTest` exercises the production workflow from API to rendered-video content:
 
@@ -18,24 +27,27 @@
 12. Retrieve the rendered video content and verify non-empty output.
 13. Verify duplicate processing and repeated review protections.
 
-Mocks are intentional: CI must not call paid OpenAI image generation, YouTube APIs or a host FFmpeg binary. The test verifies application orchestration, persistence, review gates and media hand-off. It does not certify visual quality or actual codec compatibility.
+## External integration coverage
 
-## Downstream integration coverage
+Dedicated backend integration tests cover the YouTube collection, AI analysis, media, publishing, OAuth handling, Analytics collection and feedback reporting workflows. They verify application orchestration, persistence, validation, error handling and provider request/response mapping using mocks.
 
-Publishing, OAuth token handling, YouTube Analytics collection and feedback report generation have dedicated integration tests:
+Mock tests **do not** prove live provider credentials, quotas, account permissions, current API availability, real upload behavior, codec compatibility or visual quality. Live smoke tests must be run separately against explicitly configured sandbox/test accounts and must never publish publicly without operator confirmation.
 
-- `YouTubePublishingIntegrationTest`
-- `YouTubeAnalyticsIntegrationTest`
-- `YouTubeFeedbackIntegrationTest`
+## Local commands
 
-These tests validate their respective APIs and persistence behavior. They do not perform a real OAuth consent flow, upload to a live YouTube channel or request live Analytics data. Those actions require explicit operator credentials and a controlled test channel.
-
-## CI command
-
-Run the complete test suite with:
+Backend:
 
 ```bash
-gradle test
+./gradlew test
 ```
 
-The GitHub Actions QA workflow also performs the PostgreSQL-backed API smoke test. Passing CI proves automated checks succeeded; it does not replace manual verification against external provider accounts.
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm test
+npm run build
+```
+
+A green CI run means all automated gates passed; it is not a claim that paid third-party APIs were called successfully.

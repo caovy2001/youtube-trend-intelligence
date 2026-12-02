@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'qa/github-actions-ci']
+    branches: [main, 'qa/github-actions-ci', 'qa/comprehensive-mock-api-tests']
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  frontend:
+    name: Frontend / Mock API Tests / Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package.json
+
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run frontend mock API tests
+        run: npm test
+
+      - name: Build React application
+        run: npm run build
+
   build-test-smoke:
     name: Java 26 / Gradle / PostgreSQL
     runs-on: ubuntu-latest
@@ -100,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-reports
+          name: backend-qa-reports
           path: |
             build/reports/tests/
             build/test-results/
