@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'qa/github-actions-ci', 'qa/comprehensive-mock-api-tests']
+    branches: [main, 'qa/github-actions-ci', 'qa/comprehensive-mock-api-tests', 'qa/frontend-browser-e2e']
   workflow_dispatch:
 
 permissions:
@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   frontend:
-    name: Frontend / Mock API Tests / Production Build
+    name: Frontend / Unit / Browser E2E / Production Build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -36,11 +36,28 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Run frontend mock API tests
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend unit and API mock tests
         run: npm test
+
+      - name: Run browser end-to-end tests
+        run: npm run test:e2e
 
       - name: Build React application
         run: npm run build
+
+      - name: Upload browser test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-test-smoke:
     name: Java 26 / Gradle / PostgreSQL
