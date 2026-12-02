@@ -131,7 +131,7 @@ test("approves an opportunity and generates its script", async ({ page }) => {
   await page.getByPlaceholder(/add a review note/i).fill("Good fit for the Vietnamese audience.");
   await page.getByRole("button", { name: "Approve", exact: true }).click();
 
-  await expect(page.getByText("APPROVED")).toBeVisible();
+  await expect(page.getByText("APPROVED", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /generate script/i })).toBeVisible();
   await page.getByRole("button", { name: /generate script/i }).click();
   await expect(page.getByText("Script draft generated.")).toBeVisible();
@@ -172,7 +172,7 @@ test("completes the manual ChatGPT text handoff in the browser", async ({ page }
   await page.goto("/");
   await page.getByRole("button", { name: "Opportunities" }).click();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(page.getByText("APPROVED")).toBeVisible();
+  await expect(page.getByText("APPROVED", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /generate script/i }).click();
 
   await expect(page.getByRole("heading", { name: "AI response required" })).toBeVisible();
