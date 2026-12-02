@@ -161,7 +161,7 @@ test("completes the manual ChatGPT text handoff in the browser", async ({ page }
         body: JSON.stringify({ taskId: "manual-e2e-1", prompt: "Write a beginner-friendly video script", kind: "TEXT" }),
       });
     }
-    return route.continue();
+    return route.fallback();
   });
   await page.route("**/api/ai/manual/manual-e2e-1", async route => {
     expect(route.request().method()).toBe("POST");
