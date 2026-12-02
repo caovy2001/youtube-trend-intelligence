@@ -102,6 +102,37 @@ class YouTubePublishingIntegrationTest {
         verifyNoInteractions(client);
     }
 
+    @Test void retriesThumbnailAfterPartialUploadWithoutUploadingVideoTwice() throws Exception {
+        UUID projectId = prepareApprovedProject();
+        String metadataId = metadata.findAll().getFirst().getId().toString();
+        when(client.refreshAccessToken("refresh-secret")).thenReturn("access-token");
+        when(client.uploadVideo(eq("access-token"), eq("Approved title"), anyString(), anyList(),
+            eq("UNLISTED"), any(Path.class))).thenReturn("youtube-retry-001");
+        doThrow(new IllegalStateException("Thumbnail service temporarily unavailable"))
+            .doNothing()
+            .when(client).setThumbnail(eq("access-token"), eq("youtube-retry-001"), any(Path.class));
+
+        ResponseEntity<Map> firstAttempt = rest.postForEntity(
+            "/api/youtube/video-projects/" + projectId + "/upload",
+            Map.of("metadataId", metadataId, "privacyStatus", "UNLISTED"), Map.class
+        );
+        assertEquals(HttpStatus.CREATED, firstAttempt.getStatusCode());
+        assertEquals("FAILED", firstAttempt.getBody().get("status"));
+        assertEquals("youtube-retry-001", firstAttempt.getBody().get("youtubeVideoId"));
+
+        ResponseEntity<Map> retry = rest.postForEntity(
+            "/api/youtube/video-projects/" + projectId + "/upload",
+            Map.of("metadataId", metadataId, "privacyStatus", "UNLISTED"), Map.class
+        );
+        assertEquals(HttpStatus.CREATED, retry.getStatusCode());
+        assertEquals("UPLOADED", retry.getBody().get("status"));
+        assertEquals("youtube-retry-001", retry.getBody().get("youtubeVideoId"));
+
+        verify(client, times(1)).uploadVideo(eq("access-token"), eq("Approved title"), anyString(),
+            anyList(), eq("UNLISTED"), any(Path.class));
+        verify(client, times(2)).setThumbnail(eq("access-token"), eq("youtube-retry-001"), any(Path.class));
+    }
+
     private UUID prepareApprovedProject() throws Exception {
         Path videoDir=Path.of("./build/test-youtube-video/renders").toAbsolutePath();Files.createDirectories(videoDir);
         Files.write(videoDir.resolve("final.mp4"),new byte[]{1,2,3,4});
