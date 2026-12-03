@@ -26,9 +26,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -124,6 +128,42 @@ class AiAnalysisIntegrationTest {
         verify(provider, times(25)).analyze(any(), any());
     }
 
+    @Test
+    void shouldAnalyzeAtMostThreeVideosAtTheSameTime() throws Exception {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        for (int i = 1; i <= 5; i++) {
+            addVideo(channel.getId(), run.getId(), "parallel-analysis-" + i, "Parallel video " + i, 100 - i);
+        }
+
+        CountDownLatch firstThreeStarted = new CountDownLatch(3);
+        AtomicInteger active = new AtomicInteger();
+        AtomicInteger maxActive = new AtomicInteger();
+        AnalysisDraft draft = new AnalysisDraft(
+            "Technology", "Summary", "Audience fit", "Hook", "Content angle", "LONG_FORM"
+        );
+        doAnswer(invocation -> {
+            int current = active.incrementAndGet();
+            maxActive.accumulateAndGet(current, Math::max);
+            firstThreeStarted.countDown();
+            try {
+                assertTrue(firstThreeStarted.await(5, TimeUnit.SECONDS),
+                    "Three video analyses should start concurrently");
+                return draft;
+            } finally {
+                active.decrementAndGet();
+            }
+        }).when(provider).analyze(any(), any());
+
+        ResponseEntity<List> response = rest.postForEntity(
+            "/api/collection-runs/" + run.getId() + "/analysis", null, List.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(5, response.getBody().size());
+        assertEquals(3, maxActive.get(), "The worker pool should run exactly three analyses concurrently");
+        assertEquals(5, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+    }
     @Test
     void shouldPreserveSuccessfulAnalysesWhenLaterOpenAiRequestFailsAndResumeOnRetry() {
         Channel channel = createChannel();
