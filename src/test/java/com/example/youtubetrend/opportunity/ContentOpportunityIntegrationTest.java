@@ -110,6 +110,31 @@ class ContentOpportunityIntegrationTest {
     }
 
     @Test
+    void shouldPersistOpportunityWhenAiHookAndAngleExceedOneThousandCharacters() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        String longHook = "Hook ".repeat(300);
+        String longAngle = "Angle ".repeat(300);
+        CollectedVideo video = addLongTextAnalyzedAndScoredVideo(
+            channel.getId(), run.getId(), "opportunity-long-ai-text",
+            "Long AI response topic", 88.0, longHook, longAngle
+        );
+
+        ResponseEntity<List> response = rest.postForEntity(
+            "/api/collection-runs/" + run.getId() + "/opportunities?minScore=60",
+            null, List.class
+        );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().size());
+        Map<?, ?> created = (Map<?, ?>) response.getBody().getFirst();
+        assertEquals(longHook, created.get("suggestedHook"));
+        assertEquals(longAngle, created.get("suggestedAngle"));
+        assertEquals(video.getId().toString(), created.get("collectedVideoId"));
+    }
+
+    @Test
     void shouldReturnNoOpportunitiesWhenNoScoreMeetsMinimum() {
         Channel channel = createChannel();
         CollectionRun run = createRun(channel.getId());
@@ -139,6 +164,28 @@ class ContentOpportunityIntegrationTest {
         CollectionRun run = new CollectionRun(channelId);
         run.finish(CollectionStatus.COMPLETED, 1, 1, 2, 2);
         return runs.save(run);
+    }
+
+    private CollectedVideo addLongTextAnalyzedAndScoredVideo(
+        UUID channelId, UUID runId, String videoId, String topic, double totalScore,
+        String hook, String angle
+    ) {
+        CollectedVideo video = videos.save(new CollectedVideo(
+            channelId, runId, videoId, topic, "Public metadata description",
+            "Source Channel", OffsetDateTime.now(ZoneOffset.UTC).minusDays(7),
+            "https://img.example/" + videoId + ".jpg", 25_000, 1_500, 80,
+            600, 3_500.0, 0.0632, 42.5, "science"
+        ));
+        VideoAnalysis analysis = analyses.save(new VideoAnalysis(
+            channelId, runId, video.getId(), topic, "Analysis summary",
+            "Science audience", hook, angle, "Explainer", "Metadata only", "RULE_BASED"
+        ));
+        scores.save(new TopicScore(
+            channelId, analysis.getId(), video.getId(),
+            80, 75, 65, 90, 85, totalScore,
+            "Weighted heuristic for integration test"
+        ));
+        return video;
     }
 
     private CollectedVideo addAnalyzedAndScoredVideo(UUID channelId, UUID runId,
