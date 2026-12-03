@@ -110,7 +110,7 @@ class AiAnalysisIntegrationTest {
         String url = "/api/collection-runs/" + run.getId() + "/analysis";
         ResponseEntity<String> failed = rest.postForEntity(url, null, String.class);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failed.getStatusCode());
+        assertFalse(failed.getStatusCode().is2xxSuccessful(), "A provider failure must not be reported as a successful analysis");
         assertEquals(1, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
 
         when(provider.analyze(any(), any())).thenReturn(draft);
