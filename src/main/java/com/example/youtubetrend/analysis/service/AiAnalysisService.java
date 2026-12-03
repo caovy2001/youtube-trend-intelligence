@@ -19,6 +19,8 @@ import java.util.UUID;
 
 @Service
 public class AiAnalysisService {
+    private static final int MAX_VIDEOS_PER_RUN = 25;
+
     private final CollectedVideoRepository videos;
     private final CollectionRunRepository runs;
     private final ChannelRepository channels;
@@ -47,7 +49,12 @@ public class AiAnalysisService {
         Channel channel = channels.findById(run.getChannelId())
             .orElseThrow(() -> new IllegalArgumentException("Channel not found"));
         List<VideoAnalysis> result = new ArrayList<>();
-        for (CollectedVideo video : videos.findByCollectionRunIdOrderByOpportunityScoreDesc(runId)) {
+        List<CollectedVideo> topVideos = videos.findByCollectionRunIdOrderByOpportunityScoreDesc(runId)
+            .stream()
+            .limit(MAX_VIDEOS_PER_RUN)
+            .toList();
+
+        for (CollectedVideo video : topVideos) {
             if (analyses.existsByCollectedVideoId(video.getId())) continue;
             AnalysisDraft draft = provider.analyze(channel, video);
             try {

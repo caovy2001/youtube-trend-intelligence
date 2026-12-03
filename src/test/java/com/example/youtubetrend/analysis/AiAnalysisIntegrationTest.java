@@ -29,6 +29,9 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(
@@ -91,6 +94,34 @@ class AiAnalysisIntegrationTest {
         assertNotNull(repeated.getBody());
         assertTrue(repeated.getBody().isEmpty());
         assertEquals(2, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+    }
+
+    @Test
+    void shouldAnalyzeOnlyTheTop25VideosByOpportunityScore() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        CollectedVideo lowestRanked = null;
+        for (int score = 1; score <= 26; score++) {
+            CollectedVideo video = addVideo(channel.getId(), run.getId(),
+                "top-25-video-" + score, "Video with opportunity score " + score, score);
+            if (score == 1) lowestRanked = video;
+        }
+        when(provider.analyze(any(), any())).thenReturn(new AnalysisDraft(
+            "Technology", "An analysis based on public video metadata.",
+            "Potential fit for the target audience.", "Why does this matter?",
+            "Explain the topic through the channel pillars.", "LONG_FORM"
+        ));
+
+        String url = "/api/collection-runs/" + run.getId() + "/analysis";
+        ResponseEntity<List> response = rest.postForEntity(url, null, List.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(25, response.getBody().size());
+        assertEquals(25, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+        assertTrue(lowestRanked != null);
+        assertTrue(analyses.findByCollectedVideoId(lowestRanked.getId()).isEmpty());
+        verify(provider, times(25)).analyze(any(), any());
     }
 
     @Test
@@ -160,12 +191,16 @@ class AiAnalysisIntegrationTest {
         return runs.save(run);
     }
 
-    private void addVideo(UUID channelId, UUID runId, String videoId, String title) {
-        videos.save(new CollectedVideo(
+    private CollectedVideo addVideo(UUID channelId, UUID runId, String videoId, String title) {
+        return addVideo(channelId, runId, videoId, title, 42.5);
+    }
+
+    private CollectedVideo addVideo(UUID channelId, UUID runId, String videoId, String title, double score) {
+        return videos.save(new CollectedVideo(
             channelId, runId, videoId, title, "Public metadata description for " + title,
             "Source Channel", OffsetDateTime.now(ZoneOffset.UTC).minusDays(7),
             "https://img.example/" + videoId + ".jpg", 25_000, 1_500, 80,
-            600, 3_500.0, 0.0632, 42.5, "science"
+            600, 3_500.0, 0.0632, score, "science"
         ));
     }
 }
