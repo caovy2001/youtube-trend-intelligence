@@ -57,6 +57,7 @@ public class AiAnalysisService {
             .stream()
             .limit(MAX_VIDEOS_PER_RUN)
             .filter(video -> !analyses.existsByCollectedVideoId(video.getId()))
+            .limit(manualMode ? 1 : MAX_VIDEOS_PER_RUN)
             .toList();
 
         if (topVideos.isEmpty()) return List.of();
