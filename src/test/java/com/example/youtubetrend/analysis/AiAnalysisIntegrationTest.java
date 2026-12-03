@@ -113,7 +113,7 @@ class AiAnalysisIntegrationTest {
         assertFalse(failed.getStatusCode().is2xxSuccessful(), "A provider failure must not be reported as a successful analysis");
         assertEquals(1, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
 
-        when(provider.analyze(any(), any())).thenReturn(draft);
+        doReturn(draft).when(provider).analyze(any(), any());
         ResponseEntity<List> retried = rest.postForEntity(url, null, List.class);
 
         assertEquals(HttpStatus.OK, retried.getStatusCode());
