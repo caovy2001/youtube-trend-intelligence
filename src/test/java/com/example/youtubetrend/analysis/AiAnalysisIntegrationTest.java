@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -121,6 +122,35 @@ class AiAnalysisIntegrationTest {
         assertTrue(lowestRanked != null);
         assertTrue(analyses.findByCollectedVideoId(lowestRanked.getId()).isEmpty());
         verify(provider, times(25)).analyze(any(), any());
+    }
+
+    @Test
+    void shouldPreserveSuccessfulAnalysesWhenLaterOpenAiRequestFailsAndResumeOnRetry() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        addVideo(channel.getId(), run.getId(), "partial-analysis-1", "First video");
+        addVideo(channel.getId(), run.getId(), "partial-analysis-2", "Second video");
+        AnalysisDraft draft = new AnalysisDraft(
+            "Space science", "Summary", "Potential audience fit", "A hook",
+            "Content angle", "LONG_FORM"
+        );
+        when(provider.analyze(any(), any()))
+            .thenReturn(draft)
+            .thenThrow(new IllegalStateException("Temporary OpenAI failure"));
+
+        String url = "/api/collection-runs/" + run.getId() + "/analysis";
+        ResponseEntity<String> failed = rest.postForEntity(url, null, String.class);
+
+        assertFalse(failed.getStatusCode().is2xxSuccessful(), "A provider failure must not be reported as a successful analysis");
+        assertEquals(1, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+
+        doReturn(draft).when(provider).analyze(any(), any());
+        ResponseEntity<List> retried = rest.postForEntity(url, null, List.class);
+
+        assertEquals(HttpStatus.OK, retried.getStatusCode());
+        assertNotNull(retried.getBody());
+        assertEquals(1, retried.getBody().size());
+        assertEquals(2, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
     }
 
     @Test

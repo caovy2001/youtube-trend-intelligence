@@ -11,7 +11,6 @@ import com.example.youtubetrend.collection.repository.CollectedVideoRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +42,7 @@ public class AiAnalysisService {
         this.manualMode = provider instanceof OpenAiVideoAnalysisProvider && (apiKey == null || apiKey.isBlank());
     }
 
-    @Transactional
+    // Persist each successful video independently so a later provider failure cannot roll back earlier results.
     public List<VideoAnalysis> analyze(UUID runId) {
         CollectionRun run = runs.findById(runId)
             .orElseThrow(() -> new IllegalArgumentException("Collection run not found"));
