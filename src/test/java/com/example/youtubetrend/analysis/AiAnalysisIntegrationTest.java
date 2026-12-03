@@ -94,6 +94,35 @@ class AiAnalysisIntegrationTest {
     }
 
     @Test
+    void shouldPreserveSuccessfulAnalysesWhenLaterOpenAiRequestFailsAndResumeOnRetry() {
+        Channel channel = createChannel();
+        CollectionRun run = createRun(channel.getId());
+        addVideo(channel.getId(), run.getId(), "partial-analysis-1", "First video");
+        addVideo(channel.getId(), run.getId(), "partial-analysis-2", "Second video");
+        AnalysisDraft draft = new AnalysisDraft(
+            "Space science", "Summary", "Potential audience fit", "A hook",
+            "Content angle", "LONG_FORM"
+        );
+        when(provider.analyze(any(), any()))
+            .thenReturn(draft)
+            .thenThrow(new IllegalStateException("Temporary OpenAI failure"));
+
+        String url = "/api/collection-runs/" + run.getId() + "/analysis";
+        ResponseEntity<String> failed = rest.postForEntity(url, null, String.class);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failed.getStatusCode());
+        assertEquals(1, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+
+        when(provider.analyze(any(), any())).thenReturn(draft);
+        ResponseEntity<List> retried = rest.postForEntity(url, null, List.class);
+
+        assertEquals(HttpStatus.OK, retried.getStatusCode());
+        assertNotNull(retried.getBody());
+        assertEquals(1, retried.getBody().size());
+        assertEquals(2, analyses.findByCollectionRunIdOrderByCreatedAtDesc(run.getId()).size());
+    }
+
+    @Test
     void shouldReturnAnEmptyListWhenRunHasNoCollectedVideos() {
         Channel channel = createChannel();
         CollectionRun run = createRun(channel.getId());
