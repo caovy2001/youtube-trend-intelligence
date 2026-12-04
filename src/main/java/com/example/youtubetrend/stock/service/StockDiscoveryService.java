@@ -26,7 +26,7 @@ public class StockDiscoveryService {
     public List<StockVideoCandidate> search(UUID planId,int sequence,String query,String orientation,String size,int page,int perPage){
         AssetItem item=item(planId,sequence);
         if(!"B_ROLL".equals(item.category())) throw new IllegalArgumentException("Stock video search is only available for B_ROLL items");
-        if(query==null||query.isBlank()||query.length()>200) throw new IllegalArgumentException("Search query must contain 1 to 200 characters");
+        if(query==null||query.isBlank()||query.length()>100) throw new IllegalArgumentException("Search query must contain 1 to 100 characters");
         if(!Set.of("landscape","portrait","square").contains(orientation)) throw new IllegalArgumentException("Unsupported video orientation");
         if(!Set.of("large","medium","small").contains(size)) throw new IllegalArgumentException("Unsupported video size");
         if(page<1||page>100) throw new IllegalArgumentException("Page must be between 1 and 100");
