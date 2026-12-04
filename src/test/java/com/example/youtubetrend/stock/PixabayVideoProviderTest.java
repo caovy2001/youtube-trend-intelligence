@@ -4,6 +4,8 @@ import com.example.youtubetrend.stock.service.PixabayVideoProvider;
 import com.example.youtubetrend.stock.service.StockVideoCandidate;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -16,7 +18,7 @@ import static org.hamcrest.Matchers.containsString;
 
 class PixabayVideoProviderTest {
     @Test
-    void mapsPixabayVariantsAndCachesSearchForTwentyFourHours() {
+    void mapsPixabayVariantsAndCachesSearchForTwentyFourHours() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://pixabay.test/api");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         String payload = """
@@ -41,7 +43,7 @@ class PixabayVideoProviderTest {
         server.expect(requestTo(containsString("/videos/?key=test-key&q=robot&page=1&per_page=10&safesearch=true")))
             .andRespond(withSuccess(payload, MediaType.APPLICATION_JSON));
 
-        PixabayVideoProvider provider = new PixabayVideoProvider("test-key", builder.build());
+        PixabayVideoProvider provider = new PixabayVideoProvider("test-key", builder.build(), new ObjectMapper(), Files.createTempDirectory("pixabay-cache-test"));
         List<StockVideoCandidate> first = provider.search("robot", "landscape", "medium", 1, 10);
         List<StockVideoCandidate> cached = provider.search("robot", "landscape", "medium", 1, 10);
 
