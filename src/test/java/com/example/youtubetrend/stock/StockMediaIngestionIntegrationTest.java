@@ -62,14 +62,14 @@ class StockMediaIngestionIntegrationTest {
 
         rest.postForEntity("/api/stock-selections/"+id+"/review",Map.of("status","APPROVED"),Map.class);
         byte[] content="small-mp4-payload".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        when(downloadProvider.download(anyString())).thenReturn(new StockDownloadResponse(new ByteArrayInputStream(content),"video/mp4"));
+        when(downloadProvider.download(anyString(),anyString())).thenReturn(new StockDownloadResponse(new ByteArrayInputStream(content),"video/mp4"));
         ResponseEntity<Map> downloaded=rest.postForEntity("/api/stock-selections/"+id+"/download",Map.of(),Map.class);
         assertEquals(HttpStatus.OK,downloaded.getStatusCode());
         assertEquals("DOWNLOADED",downloaded.getBody().get("status"));
         assertEquals((long)content.length,((Number)downloaded.getBody().get("byteSize")).longValue());
         assertEquals(64,downloaded.getBody().get("sha256").toString().length());
         assertEquals("video/mp4",downloaded.getBody().get("contentType"));
-        verify(downloadProvider,times(1)).download(anyString());
+        verify(downloadProvider,times(1)).download(anyString(),anyString());
     }
 
     @Test void rejectsUnapprovedSelectionAndUntrustedDownloadHost() throws Exception {
