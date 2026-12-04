@@ -1,56 +1,77 @@
 package com.example.youtubetrend.stock.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Pixabay Video API adapter. Search responses are cached in memory for 24 hours
- * to comply with Pixabay's API guidelines and to avoid unnecessary quota use.
+ * Pixabay Video API adapter. Successful responses are persisted and cached for
+ * 24 hours to comply with Pixabay's API guidelines and avoid unnecessary quota use.
  */
 @Component
 public class PixabayVideoProvider implements StockVideoProvider {
     private static final Duration CACHE_TTL = Duration.ofHours(24);
-    private static final Map<String, CacheEntry> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, CacheEntry> MEMORY_CACHE = new ConcurrentHashMap<>();
+    private static final TypeReference<List<StockVideoCandidate>> CANDIDATE_LIST = new TypeReference<>() {};
     private final String apiKey;
     private final RestClient client;
+    private final ObjectMapper mapper;
+    private final Path cacheDirectory;
 
     public PixabayVideoProvider(
         @Value("${app.stock.pixabay.base-url:https://pixabay.com/api}") String baseUrl,
-        @Value("${app.stock.pixabay.api-key:}") String apiKey) {
-        this(apiKey, RestClient.builder().baseUrl(baseUrl).build());
+        @Value("${app.stock.pixabay.api-key:}") String apiKey,
+        ObjectMapper mapper,
+        @Value("${app.stock.cache-directory:./data/stock-cache}") String cacheDirectory) {
+        this(apiKey, RestClient.builder().baseUrl(baseUrl).build(), mapper, Path.of(cacheDirectory));
     }
 
     PixabayVideoProvider(String apiKey, RestClient client) {
+        this(apiKey, client, new ObjectMapper(), Path.of("./build/pixabay-test-cache"));
+    }
+
+    PixabayVideoProvider(String apiKey, RestClient client, ObjectMapper mapper, Path cacheDirectory) {
         this.apiKey = apiKey;
         this.client = client;
+        this.mapper = mapper;
+        this.cacheDirectory = cacheDirectory.toAbsolutePath().normalize();
     }
 
     @Override
     public List<StockVideoCandidate> search(String query, String orientation, String size, int page, int perPage) {
         requireKey();
-        String cacheKey = String.join("|", "search", query, orientation, size,
-            Integer.toString(page), Integer.toString(perPage));
-        List<StockVideoCandidate> cached = cached(cacheKey);
+        String cacheKey = cacheKey(String.join("|", "search", query, orientation, size,
+            Integer.toString(page), Integer.toString(perPage)));
+        List<StockVideoCandidate> cached = readCache(cacheKey);
         if (cached != null) return cached;
 
-        JsonNode root = client.get().uri(uri -> uri.path("/videos/")
+        JsonNode root = request(uri -> uri.path("/videos/")
             .queryParam("key", apiKey)
             .queryParam("q", query)
             .queryParam("page", page)
             .queryParam("per_page", perPage)
             .queryParam("safesearch", "true")
-            .build()).retrieve().body(JsonNode.class);
-
+            .build());
         List<StockVideoCandidate> result = new ArrayList<>();
         if (root != null && root.path("hits").isArray()) {
             root.path("hits").forEach(hit -> {
@@ -66,24 +87,22 @@ public class PixabayVideoProvider implements StockVideoProvider {
                 }
             });
         }
-        List<StockVideoCandidate> immutable = List.copyOf(result);
-        CACHE.put(cacheKey, new CacheEntry(immutable, Instant.now()));
-        return immutable;
+        return writeCache(cacheKey, result);
     }
 
     @Override
     public StockVideoCandidate getVideo(long videoId) {
         requireKey();
         if (videoId <= 0) throw new IllegalArgumentException("Pixabay video ID must be positive");
-        String cacheKey = "video|" + videoId;
-        List<StockVideoCandidate> cached = cached(cacheKey);
+        String cacheKey = cacheKey("video|" + videoId);
+        List<StockVideoCandidate> cached = readCache(cacheKey);
         if (cached != null && !cached.isEmpty()) return cached.get(0);
 
-        JsonNode root = client.get().uri(uri -> uri.path("/videos/")
+        JsonNode root = request(uri -> uri.path("/videos/")
             .queryParam("key", apiKey)
             .queryParam("id", videoId)
             .queryParam("safesearch", "true")
-            .build()).retrieve().body(JsonNode.class);
+            .build());
         JsonNode hits = root == null ? null : root.path("hits");
         if (hits == null || !hits.isArray() || hits.isEmpty()) {
             throw new IllegalArgumentException("Pixabay did not return the requested video");
@@ -92,7 +111,7 @@ public class PixabayVideoProvider implements StockVideoProvider {
         if (candidate.id() != videoId) {
             throw new IllegalStateException("Pixabay returned a different video than requested");
         }
-        CACHE.put(cacheKey, new CacheEntry(List.of(candidate), Instant.now()));
+        writeCache(cacheKey, List.of(candidate));
         return candidate;
     }
 
@@ -101,14 +120,70 @@ public class PixabayVideoProvider implements StockVideoProvider {
         return "PIXABAY";
     }
 
-    private List<StockVideoCandidate> cached(String key) {
-        CacheEntry entry = CACHE.get(key);
-        if (entry == null) return null;
-        if (entry.createdAt().plus(CACHE_TTL).isBefore(Instant.now())) {
-            CACHE.remove(key, entry);
-            return null;
+    private JsonNode request(java.util.function.Function<org.springframework.web.util.UriBuilder, java.net.URI> uri) {
+        try {
+            return client.get().uri(uri).retrieve().body(JsonNode.class);
+        } catch (RestClientException ex) {
+            // Do not expose the request URL: Pixabay API keys are query parameters.
+            throw new IllegalStateException("Pixabay API request failed. Check the API key, rate limit and service status.");
         }
-        return entry.results();
+    }
+
+    private List<StockVideoCandidate> readCache(String key) {
+        CacheEntry memory = MEMORY_CACHE.get(key);
+        if (memory != null && memory.createdAt().plus(CACHE_TTL).isAfter(Instant.now())) return memory.results();
+        if (memory != null) MEMORY_CACHE.remove(key, memory);
+
+        Path file = cacheFile(key);
+        try {
+            if (!Files.exists(file)) return null;
+            Instant modified = Files.getLastModifiedTime(file).toInstant();
+            if (modified.plus(CACHE_TTL).isBefore(Instant.now())) {
+                Files.deleteIfExists(file);
+                return null;
+            }
+            List<StockVideoCandidate> results = mapper.readValue(file.toFile(), CANDIDATE_LIST);
+            List<StockVideoCandidate> immutable = List.copyOf(results);
+            MEMORY_CACHE.put(key, new CacheEntry(immutable, modified));
+            return immutable;
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not read the required Pixabay 24-hour cache", ex);
+        }
+    }
+
+    private List<StockVideoCandidate> writeCache(String key, List<StockVideoCandidate> results) {
+        List<StockVideoCandidate> immutable = List.copyOf(results);
+        Path file = cacheFile(key);
+        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            Files.createDirectories(cacheDirectory);
+            mapper.writeValue(temporary.toFile(), immutable);
+            try { Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+            MEMORY_CACHE.put(key, new CacheEntry(immutable, Instant.now()));
+            return immutable;
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not persist the required Pixabay 24-hour cache", ex);
+        } finally {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+        }
+    }
+
+    private Path cacheFile(String key) {
+        return cacheDirectory.resolve(key + ".json");
+    }
+
+    private String cacheKey(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(Integer.toString(apiKey.hashCode()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            digest.update(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available", ex);
+        }
     }
 
     private void requireKey() {
