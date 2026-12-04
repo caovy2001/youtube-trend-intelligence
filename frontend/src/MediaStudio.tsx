@@ -69,7 +69,7 @@ export default function MediaStudio({ initialPlanId = "" }: { initialPlanId?: st
   const selectStock = (item:RecordData) => {
     const videoId=item.videoId ?? item.id;
     const files=Array.isArray(item.files)?item.files as RecordData[]:[];
-    const preferred=files.find(x=>String(x.quality||"").toLowerCase()==="hd")||files[0];
+    const preferred=files.find(x=>String(x.quality||"").toLowerCase()==="large")||files.find(x=>String(x.quality||"").toLowerCase()==="medium")||files[0];
     const fileId=preferred?.id ?? item.fileId;
     if(videoId==null||fileId==null) { setError("This stock result does not include a usable videoId and fileId."); return; }
     void run("select-stock",async()=> {
