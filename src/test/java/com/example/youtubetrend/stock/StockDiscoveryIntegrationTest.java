@@ -56,7 +56,7 @@ class StockDiscoveryIntegrationTest {
         assertEquals("PENDING",selected.getBody().get("reviewStatus"));
         assertTrue(selected.getBody().get("attribution").toString().contains("Creator"));
         assertEquals("PIXABAY", selected.getBody().get("provider"));
-        assertEquals("https://www.pexels.com/video/42/",selected.getBody().get("sourceUrl"));
+        assertEquals("https://pixabay.com/videos/robot-42/",selected.getBody().get("sourceUrl"));
         String id=selected.getBody().get("id").toString();
 
         ResponseEntity<Map> approved=rest.postForEntity("/api/stock-selections/"+id+"/review",
