@@ -317,7 +317,7 @@ Mount the storage directory on persistent storage in production. The current MVP
 
 ### Video Production (FFmpeg)
 
-Once every visual item has an approved generated image or an approved, downloaded Pexels clip, render the asset plan into an MP4 timeline:
+Once every visual item has an approved generated image or an approved, downloaded Pixabay clip, render the asset plan into an MP4 timeline:
 
 ```bash
 curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/render
