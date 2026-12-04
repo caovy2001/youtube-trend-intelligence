@@ -187,7 +187,7 @@ public class PixabayVideoProvider implements StockVideoProvider {
     private String cacheKey(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update(Integer.toString(apiKey.hashCode()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            digest.update(apiKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             digest.update(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException ex) {
