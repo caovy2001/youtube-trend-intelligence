@@ -17,7 +17,7 @@ Help a creator find relevant stock-video candidates for B_ROLL items in an asset
 - Pagination: `page` and `per_page`; the application limits `per_page` to 20.
 - Safe search is always enabled.
 - Pixabay's documented default rate limit is 100 requests per 60 seconds per API key.
-- Cache successful search responses for 24 hours. The current MVP uses an in-memory cache; a process restart clears it, so persistent cache storage is a future hardening item.
+- Cache successful search responses on disk for 24 hours (default `./data/stock-cache`) and keep a process-local memory cache for fast repeated requests. Cache files survive application restarts.
 - Do not systematically crawl or mass-download the catalog. Search is user-initiated and downloading is an explicit, reviewed action.
 - Show a prominent Pixabay source link/credit whenever search results are displayed.
 - Pixabay may return an HTTP 429 rate-limit response. Surface it clearly; do not run retry storms or silently fall back to another provider.
@@ -86,7 +86,7 @@ The user interface must clearly identify search results as Pixabay content and l
 2. Search is explicit and never runs during asset-plan creation.
 3. Missing `PIXABAY_API_KEY` returns a clear configuration error.
 4. Search validates query (1–100 chars), orientation, size, page, and per-page bounds.
-5. Search results are cached for 24 hours within the running process.
+5. Search results are cached on disk and in memory for 24 hours.
 6. Provider errors and rate limits are surfaced without fallback or retry storms.
 7. Search results retain Pixabay page URL, creator identity/profile, duration, preview, and available MP4 variants.
 8. Selection persists provider provenance and starts in PENDING.
