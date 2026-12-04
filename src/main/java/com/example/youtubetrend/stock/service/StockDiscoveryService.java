@@ -30,7 +30,7 @@ public class StockDiscoveryService {
         if(!Set.of("landscape","portrait","square").contains(orientation)) throw new IllegalArgumentException("Unsupported video orientation");
         if(!Set.of("large","medium","small").contains(size)) throw new IllegalArgumentException("Unsupported video size");
         if(page<1||page>100) throw new IllegalArgumentException("Page must be between 1 and 100");
-        if(perPage<1||perPage>20) throw new IllegalArgumentException("perPage must be between 1 and 20");
+        if(perPage<3||perPage>20) throw new IllegalArgumentException("perPage must be between 3 and 20");
         return provider.search(query,orientation,size,page,perPage);
     }
 
