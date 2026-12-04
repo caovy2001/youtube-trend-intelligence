@@ -43,7 +43,7 @@ public class StockMediaIngestionService {
         if (!"APPROVED".equals(selection.getReviewStatus()))
             throw new ConflictException("Only approved stock selections can be downloaded");
         if (selection.getStorageKey() != null) return StockIngestionResponse.from(selection);
-        validatePexelsUrl(selection.getDownloadUrl());
+        validateStockUrl(selection.getProvider(), selection.getDownloadUrl());
         Path target = storageDirectory.resolve("stock").resolve(id + ".mp4").normalize();
         if (!target.startsWith(storageDirectory)) throw new IllegalArgumentException("Invalid media storage path");
         Path temporary = target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + ".part");
@@ -52,7 +52,7 @@ public class StockMediaIngestionService {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long bytes = 0;
             String contentType;
-            try (StockDownloadResponse response = downloader.download(selection.getDownloadUrl())) {
+            try (StockDownloadResponse response = downloader.download(selection.getProvider(), selection.getDownloadUrl())) {
                 contentType = response.contentType().split(";", 2)[0].trim().toLowerCase();
                 if (!"video/mp4".equals(contentType))
                     throw new IllegalArgumentException("Only video/mp4 stock files are supported");
@@ -85,14 +85,15 @@ public class StockMediaIngestionService {
         }
     }
 
-    private void validatePexelsUrl(String value) {
+    private void validateStockUrl(String provider, String value) {
         try {
             URI uri = URI.create(value);
             String host = uri.getHost();
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null
-                || !(host.equals("pexels.com") || host.endsWith(".pexels.com"))
+            boolean trustedHost = "PIXABAY".equals(provider) ? "cdn.pixabay.com".equals(host)
+                : "PEXELS".equals(provider) && ("videos.pexels.com".equals(host) || "images.pexels.com".equals(host));
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || !trustedHost
                 || uri.getUserInfo() != null || uri.getPort() != -1)
-                throw new IllegalArgumentException("Stock download URL must use a trusted Pexels HTTPS host");
+                throw new IllegalArgumentException("Stock download URL must use a trusted HTTPS CDN for its provider");
         } catch (RuntimeException ex) {
             throw new IllegalArgumentException("Invalid stock download URL", ex);
         }
