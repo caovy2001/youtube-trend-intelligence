@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -38,6 +39,7 @@ public class PixabayVideoProvider implements StockVideoProvider {
     private final ObjectMapper mapper;
     private final Path cacheDirectory;
 
+    @Autowired
     public PixabayVideoProvider(
         @Value("${app.stock.pixabay.base-url:https://pixabay.com/api}") String baseUrl,
         @Value("${app.stock.pixabay.api-key:}") String apiKey,
@@ -46,11 +48,11 @@ public class PixabayVideoProvider implements StockVideoProvider {
         this(apiKey, RestClient.builder().baseUrl(baseUrl).build(), mapper, Path.of(cacheDirectory));
     }
 
-    PixabayVideoProvider(String apiKey, RestClient client) {
+    public PixabayVideoProvider(String apiKey, RestClient client) {
         this(apiKey, client, new ObjectMapper(), Path.of("./build/pixabay-test-cache"));
     }
 
-    PixabayVideoProvider(String apiKey, RestClient client, ObjectMapper mapper, Path cacheDirectory) {
+    public PixabayVideoProvider(String apiKey, RestClient client, ObjectMapper mapper, Path cacheDirectory) {
         this.apiKey = apiKey;
         this.client = client;
         this.mapper = mapper;
@@ -154,7 +156,7 @@ public class PixabayVideoProvider implements StockVideoProvider {
     private List<StockVideoCandidate> writeCache(String key, List<StockVideoCandidate> results) {
         List<StockVideoCandidate> immutable = List.copyOf(results);
         Path file = cacheFile(key);
-        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+        Path temporary = file.resolveSibling(file.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");
         try {
             Files.createDirectories(cacheDirectory);
             mapper.writeValue(temporary.toFile(), immutable);
