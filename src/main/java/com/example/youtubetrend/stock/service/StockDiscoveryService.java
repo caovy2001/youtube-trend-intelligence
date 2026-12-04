@@ -41,7 +41,7 @@ public class StockDiscoveryService {
         StockVideoCandidate candidate=provider.getVideo(videoId);
         StockVideoFile file=candidate.files().stream().filter(f->f.id()==fileId).findFirst()
             .orElseThrow(()->new IllegalArgumentException("Selected video file variant was not found"));
-        StockSelection saved=selections.save(new StockSelection(planId,sequence,candidate.id(),file.id(),
+        StockSelection saved=selections.save(new StockSelection(planId,sequence,provider.providerName(),candidate.id(),file.id(),
             candidate.pageUrl(),candidate.previewUrl(),candidate.creatorName(),candidate.creatorUrl(),
             file.downloadUrl(),candidate.durationSeconds(),file.width(),file.height(),file.quality(),file.fileType()));
         return StockSelectionResponse.from(saved);
