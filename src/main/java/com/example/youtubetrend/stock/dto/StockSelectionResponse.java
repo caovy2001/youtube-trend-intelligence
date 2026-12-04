@@ -9,10 +9,11 @@ public record StockSelectionResponse(UUID id,UUID assetPlanId,int itemSequence,S
     int durationSeconds,int width,int height,String quality,String fileType,String reviewStatus,String reviewNote,
     OffsetDateTime createdAt,String attribution) {
     public static StockSelectionResponse from(StockSelection s) {
+        String providerLabel = "PIXABAY".equals(s.getProvider()) ? "Pixabay" : "Pexels";
         return new StockSelectionResponse(s.getId(),s.getAssetPlanId(),s.getItemSequence(),s.getProvider(),
             s.getProviderVideoId(),s.getProviderFileId(),s.getSourceUrl(),s.getPreviewUrl(),s.getCreatorName(),
             s.getCreatorUrl(),s.getDownloadUrl(),s.getDurationSeconds(),s.getWidth(),s.getHeight(),s.getQuality(),
             s.getFileType(),s.getReviewStatus(),s.getReviewNote(),s.getCreatedAt(),
-            "Video by "+s.getCreatorName()+" on Pexels");
+            "Video by "+s.getCreatorName()+" on "+providerLabel);
     }
 }
