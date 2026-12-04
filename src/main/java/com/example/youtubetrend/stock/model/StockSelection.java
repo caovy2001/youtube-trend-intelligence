@@ -35,9 +35,10 @@ public class StockSelection {
     @Column(name="downloaded_at") private OffsetDateTime downloadedAt;
 
     protected StockSelection() {}
-    public StockSelection(UUID planId,int sequence,long videoId,long fileId,String sourceUrl,String previewUrl,
+    public StockSelection(UUID planId,int sequence,String provider,long videoId,long fileId,String sourceUrl,String previewUrl,
         String creatorName,String creatorUrl,String downloadUrl,int duration,int width,int height,String quality,String fileType) {
-        id=UUID.randomUUID(); assetPlanId=planId; itemSequence=sequence; provider="PEXELS";
+        id=UUID.randomUUID(); assetPlanId=planId; itemSequence=sequence;
+        this.provider=provider == null || provider.isBlank() ? "PIXABAY" : provider;
         providerVideoId=videoId; providerFileId=fileId; this.sourceUrl=sourceUrl; this.previewUrl=previewUrl;
         this.creatorName=creatorName; this.creatorUrl=creatorUrl; this.downloadUrl=downloadUrl;
         durationSeconds=duration; this.width=width; this.height=height; this.quality=quality; this.fileType=fileType;
