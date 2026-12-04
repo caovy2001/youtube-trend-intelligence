@@ -50,9 +50,9 @@ class StockMediaIngestionIntegrationTest {
 
     @Test void downloadsApprovedVideoAndStoresChecksumAndMetadata() throws Exception {
         var plan=savePlan();
-        var file=new StockVideoFile(9,"hd","video/mp4",1280,720,"https://videos.pexels.com/sample.mp4");
-        var candidate=new StockVideoCandidate(7,"https://www.pexels.com/video/7/","https://images.pexels.com/preview.jpg",
-            10,1280,720,"Creator","https://www.pexels.com/@creator/",List.of(file));
+        var file=new StockVideoFile(9,"hd","video/mp4",1280,720,"https://cdn.pixabay.com/video/sample.mp4");
+        var candidate=new StockVideoCandidate(7,"https://pixabay.com/videos/sample-7/","https://cdn.pixabay.com/video/preview.jpg",
+            10,1280,720,"Creator","https://pixabay.com/users/Creator-123/",List.of(file));
         when(videoProvider.getVideo(7)).thenReturn(candidate);
         var selected=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/items/1/stock-selections",
             Map.of("videoId",7,"fileId",9),Map.class);
@@ -62,19 +62,19 @@ class StockMediaIngestionIntegrationTest {
 
         rest.postForEntity("/api/stock-selections/"+id+"/review",Map.of("status","APPROVED"),Map.class);
         byte[] content="small-mp4-payload".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        when(downloadProvider.download(anyString())).thenReturn(new StockDownloadResponse(new ByteArrayInputStream(content),"video/mp4"));
+        when(downloadProvider.download(anyString(),anyString())).thenReturn(new StockDownloadResponse(new ByteArrayInputStream(content),"video/mp4"));
         ResponseEntity<Map> downloaded=rest.postForEntity("/api/stock-selections/"+id+"/download",Map.of(),Map.class);
         assertEquals(HttpStatus.OK,downloaded.getStatusCode());
         assertEquals("DOWNLOADED",downloaded.getBody().get("status"));
         assertEquals((long)content.length,((Number)downloaded.getBody().get("byteSize")).longValue());
         assertEquals(64,downloaded.getBody().get("sha256").toString().length());
         assertEquals("video/mp4",downloaded.getBody().get("contentType"));
-        verify(downloadProvider,times(1)).download(anyString());
+        verify(downloadProvider,times(1)).download(anyString(),anyString());
     }
 
     @Test void rejectsUnapprovedSelectionAndUntrustedDownloadHost() throws Exception {
         var plan=savePlan();
-        var candidate=new StockVideoCandidate(8,"https://www.pexels.com/video/8/","",10,1280,720,"Creator","",List.of(
+        var candidate=new StockVideoCandidate(8,"https://pixabay.com/videos/sample-8/","",10,1280,720,"Creator","",List.of(
             new StockVideoFile(10,"hd","video/mp4",1280,720,"https://attacker.example/video.mp4")));
         when(videoProvider.getVideo(8)).thenReturn(candidate);
         var selected=rest.postForEntity("/api/asset-plans/"+plan.getId()+"/items/1/stock-selections",

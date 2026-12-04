@@ -26,11 +26,11 @@ public class StockDiscoveryService {
     public List<StockVideoCandidate> search(UUID planId,int sequence,String query,String orientation,String size,int page,int perPage){
         AssetItem item=item(planId,sequence);
         if(!"B_ROLL".equals(item.category())) throw new IllegalArgumentException("Stock video search is only available for B_ROLL items");
-        if(query==null||query.isBlank()||query.length()>200) throw new IllegalArgumentException("Search query must contain 1 to 200 characters");
+        if(query==null||query.isBlank()||query.length()>100) throw new IllegalArgumentException("Search query must contain 1 to 100 characters");
         if(!Set.of("landscape","portrait","square").contains(orientation)) throw new IllegalArgumentException("Unsupported video orientation");
         if(!Set.of("large","medium","small").contains(size)) throw new IllegalArgumentException("Unsupported video size");
         if(page<1||page>100) throw new IllegalArgumentException("Page must be between 1 and 100");
-        if(perPage<1||perPage>20) throw new IllegalArgumentException("perPage must be between 1 and 20");
+        if(perPage<3||perPage>20) throw new IllegalArgumentException("perPage must be between 3 and 20");
         return provider.search(query,orientation,size,page,perPage);
     }
 
@@ -41,7 +41,7 @@ public class StockDiscoveryService {
         StockVideoCandidate candidate=provider.getVideo(videoId);
         StockVideoFile file=candidate.files().stream().filter(f->f.id()==fileId).findFirst()
             .orElseThrow(()->new IllegalArgumentException("Selected video file variant was not found"));
-        StockSelection saved=selections.save(new StockSelection(planId,sequence,candidate.id(),file.id(),
+        StockSelection saved=selections.save(new StockSelection(planId,sequence,provider.providerName(),candidate.id(),file.id(),
             candidate.pageUrl(),candidate.previewUrl(),candidate.creatorName(),candidate.creatorUrl(),
             file.downloadUrl(),candidate.durationSeconds(),file.width(),file.height(),file.quality(),file.fileType()));
         return StockSelectionResponse.from(saved);

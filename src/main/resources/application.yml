@@ -59,9 +59,10 @@ app:
     quality: ${OPENAI_IMAGE_QUALITY:medium}
 
   stock:
-    pexels:
-      base-url: ${PEXELS_BASE_URL:https://api.pexels.com/v1}
-      api-key: ${PEXELS_API_KEY:}
+    pixabay:
+      base-url: ${PIXABAY_BASE_URL:https://pixabay.com/api}
+      api-key: ${PIXABAY_API_KEY:}
+    cache-directory: ${STOCK_API_CACHE_DIRECTORY:./data/stock-cache}
     storage-directory: ${STOCK_MEDIA_DIRECTORY:./data/stock-media}
     max-file-bytes: ${STOCK_MEDIA_MAX_FILE_BYTES:262144000}
 

@@ -37,11 +37,11 @@ class StockDiscoveryIntegrationTest {
 
     @BeforeEach void resetData(){selections.deleteAll();plans.deleteAll();reset(provider);}
 
-    @Test void shouldSearchSelectAndReviewPexelsVideoWithAttribution(){
+    @Test void shouldSearchSelectAndReviewPixabayVideoWithAttribution(){
         AssetPlan plan=savePlan("B_ROLL");
         StockVideoFile file=new StockVideoFile(51,"hd","video/mp4",1920,1080,"https://videos.example/file.mp4");
-        StockVideoCandidate candidate=new StockVideoCandidate(42,"https://www.pexels.com/video/42/",
-            "https://images.example/preview.jpg",18,1920,1080,"Creator","https://www.pexels.com/@creator/",List.of(file));
+        StockVideoCandidate candidate=new StockVideoCandidate(42,"https://pixabay.com/videos/robot-42/",
+            "https://images.example/preview.jpg",18,1920,1080,"Creator","https://pixabay.com/users/Creator-123/",List.of(file));
         when(provider.search(anyString(),anyString(),anyString(),anyInt(),anyInt())).thenReturn(List.of(candidate));
         when(provider.getVideo(42)).thenReturn(candidate);
 
@@ -55,7 +55,8 @@ class StockDiscoveryIntegrationTest {
         assertEquals(HttpStatus.CREATED,selected.getStatusCode());
         assertEquals("PENDING",selected.getBody().get("reviewStatus"));
         assertTrue(selected.getBody().get("attribution").toString().contains("Creator"));
-        assertEquals("https://www.pexels.com/video/42/",selected.getBody().get("sourceUrl"));
+        assertEquals("PIXABAY", selected.getBody().get("provider"));
+        assertEquals("https://pixabay.com/videos/robot-42/",selected.getBody().get("sourceUrl"));
         String id=selected.getBody().get("id").toString();
 
         ResponseEntity<Map> approved=rest.postForEntity("/api/stock-selections/"+id+"/review",

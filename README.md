@@ -278,22 +278,25 @@ Configure `OPENAI_API_KEY`, optional `OPENAI_IMAGE_MODEL` (default `gpt-image-2.
 
 ### Licensed Stock B-roll Discovery
 
-Search Pexels for a selected B_ROLL asset item:
+Search Pixabay for a selected B_ROLL asset item:
 
 ```bash
 curl 'http://localhost:8080/api/asset-plans/{planId}/items/{sequence}/stock-videos?query=space%20documentary&orientation=landscape&size=medium&page=1&perPage=10'
 ```
 
-Select a result by its Pexels video and file IDs:
+Select a result by its Pixabay video ID and selected file-variant ID:
 
 ```bash
-curl -X POST 'http://localhost:8080/api/asset-plans/{planId}/items/{sequence}/stock-selections' -H 'Content-Type: application/json' -d '{"videoId":123,"fileId":456}'
+curl -X POST 'http://localhost:8080/api/asset-plans/{planId}/items/{sequence}/stock-selections' \
+  -H 'Content-Type: application/json' \
+  -d '{"videoId":123,"fileId":1234}'
 ```
 
-Review once using `POST /api/stock-selections/{selectionId}/review` with `APPROVED` or `REJECTED`. Every selected record preserves the Pexels source URL and creator attribution. Search/selection never downloads a clip; downloading and editing remain separate production steps.
+Review once using `POST /api/stock-selections/{selectionId}/review` with `APPROVED` or `REJECTED`. Each selection preserves its Pixabay source URL, creator profile, attribution, video dimensions, duration and chosen MP4 variant. Search/selection never downloads a clip; downloading remains a separate explicit production step.
 
-Configure `PEXELS_API_KEY` (and optionally `PEXELS_BASE_URL`). Pexels currently indicates that new API-key issuance is paused, so this integration requires an existing key. Show a prominent Pexels link and creator credit in any UI that displays results. See [Pexels API documentation](https://www.pexels.com/api/documentation/).
+Configure `PIXABAY_API_KEY` (and optionally `PIXABAY_BASE_URL`, default `https://pixabay.com/api`). Pixabay's default API limit is 100 requests per 60 seconds. Successful search responses are cached on disk (default `./data/stock-cache`) and in memory for 24 hours. Configure `STOCK_API_CACHE_DIRECTORY` and mount it on persistent storage if cache retention must survive deployments. Search is user-initiated, safe search is enabled, and the application does not crawl or mass-download the catalog. Pixabay asks API users to show where results come from, so the Media Studio identifies Pixabay and links each result to its source page. See [Pixabay Video API documentation](https://pixabay.com/api/docs/).
 
+The application maps Pixabay's `tiny`, `small`, `medium` and `large` video variants to the existing stock selection workflow. Orientation and minimum resolution are filtered locally because the Pixabay Video API does not expose the same Pexels orientation/size parameters. Missing `PIXABAY_API_KEY` produces a clear configuration error.
 
 ### Stock Media Ingestion
 
@@ -303,19 +306,18 @@ Downloading is an explicit operation and is allowed only after a stock selection
 curl -X POST http://localhost:8080/api/stock-selections/{selectionId}/download
 ```
 
-The ingestion service accepts HTTPS download URLs hosted on `*.pexels.com`, downloads MP4 content as a stream, enforces a configurable size limit, and stores files under `STOCK_MEDIA_DIRECTORY` (default `./data/stock-media`). It records the relative storage key, content type, byte size, SHA-256 checksum and download timestamp. Repeated requests return the existing ingestion metadata rather than downloading the file again. The service does not expose local filesystem paths or automatically download on selection/review.
+The ingestion service accepts HTTPS download URLs from the exact Pixabay CDN host `cdn.pixabay.com`, downloads MP4 content as a stream, enforces a configurable size limit, and stores files under `STOCK_MEDIA_DIRECTORY` (default `./data/stock-media`). It records the relative storage key, content type, byte size, SHA-256 checksum and download timestamp. Repeated requests return existing ingestion metadata rather than downloading the file again. The service does not expose local filesystem paths or automatically download on selection/review.
 
 | Variable | Default | Purpose |
 |---|---:|---|
 | `STOCK_MEDIA_DIRECTORY` | `./data/stock-media` | Persistent directory for approved stock video |
 | `STOCK_MEDIA_MAX_FILE_BYTES` | `262144000` | Maximum downloaded file size (250 MiB) |
 
-Mount the storage directory on persistent storage in production. The current MVP accepts `video/mp4` only; other formats are rejected.
-
+Mount the storage directory on persistent storage in production. The current MVP accepts `video/mp4` only; other formats are rejected. Historical Pexels selections remain identifiable and can still be downloaded from the legacy Pexels CDN, but new stock discovery uses Pixabay only.
 
 ### Video Production (FFmpeg)
 
-Once every visual item has an approved generated image or an approved, downloaded Pexels clip, render the asset plan into an MP4 timeline:
+Once every visual item has an approved generated image or an approved, downloaded Pixabay clip, render the asset plan into an MP4 timeline:
 
 ```bash
 curl -X POST http://localhost:8080/api/asset-plans/{assetPlanId}/render

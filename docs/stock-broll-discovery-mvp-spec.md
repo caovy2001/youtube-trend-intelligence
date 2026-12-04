@@ -1,78 +1,95 @@
 # Stock B-roll Discovery — MVP Specification
 
-**Status:** Proposed  
+**Status:** Implemented  
+**Provider:** Pixabay Video API  
 **Depends on:** Asset Planning.
 
 ## Goal
 
-Help a creator find relevant licensed stock-video candidates for B_ROLL items in an asset plan. Search results are suggestions, not automatically approved production assets.
+Help a creator find relevant stock-video candidates for B_ROLL items in an asset plan. Search results are suggestions, not automatically approved production assets.
 
-## Provider
+## Provider and API
 
-- First provider: Pexels Video API.
-- Endpoint: `GET https://api.pexels.com/v1/videos/search`.
-- Authentication: `Authorization: <PEXELS_API_KEY>`.
-- Pexels API currently documents search query, orientation, size, locale, page, and per_page.
-- Pexels documents default limits of 200 requests/hour and 20,000/month; enforce conservative app-side page/result limits.
-- Pexels currently indicates new API-key issuance is paused. The feature must support an existing key and return a clear configuration error when missing; do not imply a new key can currently be obtained.
-- Provider interface must allow another licensed provider later, but no silent fallback.
+- Primary provider: Pixabay Video API.
+- Endpoint: `GET https://pixabay.com/api/videos/`.
+- Authentication: `key=<PIXABAY_API_KEY>` query parameter. Keep the key server-side and never log the complete request URL.
+- Search term parameter: `q` (maximum 100 characters).
+- Pagination: `page` and `per_page`; the application limits `per_page` to 20.
+- Safe search is always enabled.
+- Pixabay's documented default rate limit is 100 requests per 60 seconds per API key.
+- Cache successful search responses on disk for 24 hours (default `./data/stock-cache`) and keep a process-local memory cache for fast repeated requests. Cache files survive application restarts.
+- Do not systematically crawl or mass-download the catalog. Search is user-initiated and downloading is an explicit, reviewed action.
+- Show a prominent Pixabay source link/credit whenever search results are displayed.
+- Pixabay may return an HTTP 429 rate-limit response. Surface it clearly; do not run retry storms or silently fall back to another provider.
+
+## Search behavior
+
+The existing API accepts orientation values `landscape`, `portrait`, and `square`, plus size values `small`, `medium`, and `large`. Pixabay does not expose the same orientation/size query parameters as Pexels, so the adapter filters returned video variants locally:
+- `small`: longest side at least 640 px.
+- `medium`: longest side at least 1280 px.
+- `large`: longest side at least 1920 px.
+- Orientation is derived from the selected candidate's dimensions.
+
+Pixabay returns `tiny`, `small`, `medium`, and `large` MP4 variants. The adapter maps available variants to the existing stock selection model. Variant IDs are stable synthetic numeric identifiers derived from the Pixabay video ID and variant code; the selected variant is revalidated by fetching the video by its Pixabay ID before persistence.
 
 ## Workflow
 
 1. User selects a B_ROLL item in an asset plan.
-2. User explicitly requests stock search; asset-plan creation never calls the provider.
-3. Search query derives from item title, description, and production prompt, but may be overridden by the user.
-4. Results show preview, source page, duration, dimensions, creator name/profile, and downloadable file variants.
+2. User explicitly requests stock search; asset-plan creation never calls Pixabay.
+3. Search query derives from the user's chosen text and is limited to 100 characters.
+4. Results show preview, Pixabay source page, duration, dimensions, creator name/profile, and downloadable file variants.
 5. User selects a candidate. Selection creates a provenance record in PENDING review state; it does not download or embed the file yet.
 6. Human approves or rejects the candidate, with optional notes.
-7. Only APPROVED candidates can be downloaded/ingested by a later production workflow. Downloading is a separate explicit operation.
+7. Only APPROVED candidates can be downloaded/ingested by the production workflow.
+8. The ingestion service accepts only HTTPS downloads from the exact Pixabay CDN host `cdn.pixabay.com`, MP4 content, and files within the configured size limit.
 
 ## Provenance and attribution
 
 Persist:
-- Provider and provider video ID.
-- Pexels video page URL and preview image URL.
+- Provider (`PIXABAY`) and Pixabay video ID.
+- Pixabay video page URL and preview URL.
 - Creator name and creator profile URL.
 - Selected file URL, dimensions, quality, MIME type, and duration.
-- Search query and source asset plan/item.
-- Attribution text/link and review state.
-- Retrieval timestamp.
+- Source asset plan/item, attribution text, and review state.
+- Ingestion storage key, content type, byte size, SHA-256 checksum and download timestamp.
 
-Always display a prominent Pexels link ("Videos provided by Pexels") and creator credit with a link to the creator profile where available. Do not remove attribution from the user-facing asset record or production manifest.
+The user interface must clearly identify search results as Pixabay content and link to each source page. Preserve creator identity/profile metadata with the selected asset.
 
 ## Rights and safety
 
-- Pexels content is subject to Pexels Terms and API guidelines; do not describe it as public domain or unrestricted in all circumstances.
+- Pixabay content is governed by the Pixabay Content License and its current terms; do not describe every asset as public domain or unrestricted.
+- API search and human review do not constitute legal clearance. Review third-party rights (including trademarks, recognizable people, and other protected material) before publication.
 - Do not resell or redistribute unaltered files as a standalone stock library.
-- Keep source URLs and creator attribution with every selected asset.
-- Candidate search and selection do not constitute legal clearance; require human review.
-- Do not bypass rate limits or scrape Pexels pages.
-- Never automatically download, transcode, or publish a candidate during search.
+- Do not bypass API rate limits, scrape pages, or systematically mass-download assets.
+- Download only an explicitly selected and approved clip.
+- Validate provider-specific HTTPS CDN hosts; never accept arbitrary user-supplied download URLs.
+- Retain legacy Pexels provider markers only for already-persisted historical selections; no new Pexels searches are made.
 
 ## API
 
-- `GET /api/asset-plans/{planId}/items/{sequence}/stock-videos?query=&orientation=&size=&page=` — search candidates for a B_ROLL item.
-- `POST /api/asset-plans/{planId}/items/{sequence}/stock-selections` — select a provider candidate by provider ID and file variant; creates PENDING provenance record.
+- `GET /api/asset-plans/{planId}/items/{sequence}/stock-videos?query=&orientation=&size=&page=` — search Pixabay candidates for a B_ROLL item.
+- `POST /api/asset-plans/{planId}/items/{sequence}/stock-selections` — select a Pixabay candidate by video ID and variant ID; creates PENDING provenance record.
 - `GET /api/asset-plans/{planId}/stock-selections` — list selected candidates.
 - `POST /api/stock-selections/{selectionId}/review` — approve/reject once with optional note.
-- No download endpoint in this MVP.
+- `POST /api/stock-selections/{selectionId}/download` — download only an approved selection.
+
+## Configuration
+
+- `PIXABAY_API_KEY` (required to search).
+- `PIXABAY_BASE_URL` (optional; defaults to `https://pixabay.com/api`).
+- `STOCK_MEDIA_DIRECTORY` (default `./data/stock-media`).
+- `STOCK_MEDIA_MAX_FILE_BYTES` (default 250 MiB).
 
 ## Acceptance criteria
 
 1. Search only works for B_ROLL asset items.
 2. Search is explicit and never runs during asset-plan creation.
-3. Missing PEXELS_API_KEY returns a clear configuration error.
-4. Search validates query, orientation, size, page, and per-page bounds.
-5. Provider errors and rate limits are surfaced without fallback or retry storms.
-6. Search results retain video page URL, creator identity/profile, duration, preview, and available file variants.
-7. Selection persists full provenance and starts in PENDING.
-8. Only PENDING selections can be reviewed; APPROVED/REJECTED decisions are immutable.
-9. Responses and docs show Pexels attribution and creator credit.
-10. CI tests mock the Pexels API; no real provider calls or downloads occur.
-11. No media download, transcode, video assembly, or publishing occurs.
-
-## Follow-up
-
-- Explicit download/ingestion of approved stock clips with storage limits and checksum.
-- Additional licensed providers after API access and terms review.
-- Production timeline assembly.
+3. Missing `PIXABAY_API_KEY` returns a clear configuration error.
+4. Search validates query (1–100 chars), orientation, size, page, and per-page bounds.
+5. Search results are cached on disk and in memory for 24 hours.
+6. Provider errors and rate limits are surfaced without fallback or retry storms.
+7. Search results retain Pixabay page URL, creator identity/profile, duration, preview, and available MP4 variants.
+8. Selection persists provider provenance and starts in PENDING.
+9. Only PENDING selections can be reviewed; APPROVED/REJECTED decisions are immutable.
+10. Only approved selections can be downloaded, and downloads are restricted to the Pixabay CDN.
+11. CI tests mock external provider calls and downloads; no real Pixabay API calls or paid services are used.

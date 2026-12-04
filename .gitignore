@@ -6,3 +6,8 @@ out/
 .env
 
 data/generated-media/
+
+# Generated media and provider response caches
+data/stock-media/
+data/stock-cache/
+data/videos/
