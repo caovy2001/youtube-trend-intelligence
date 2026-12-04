@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -125,9 +126,15 @@ public class PixabayVideoProvider implements StockVideoProvider {
     private JsonNode request(java.util.function.Function<org.springframework.web.util.UriBuilder, java.net.URI> uri) {
         try {
             return client.get().uri(uri).retrieve().body(JsonNode.class);
+        } catch (RestClientResponseException ex) {
+            // Do not expose the request URL: Pixabay API keys are query parameters.
+            if (ex.getStatusCode().value() == 429) {
+                throw new IllegalStateException("Pixabay API rate limit reached (HTTP 429). Wait before searching again.");
+            }
+            throw new IllegalStateException("Pixabay API request failed with HTTP " + ex.getStatusCode().value() + ".");
         } catch (RestClientException ex) {
             // Do not expose the request URL: Pixabay API keys are query parameters.
-            throw new IllegalStateException("Pixabay API request failed. Check the API key, rate limit and service status.");
+            throw new IllegalStateException("Could not connect to Pixabay API. Check service availability.");
         }
     }
 
