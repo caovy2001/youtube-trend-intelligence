@@ -125,7 +125,13 @@ public class PixabayVideoProvider implements StockVideoProvider {
 
     private JsonNode request(java.util.function.Function<org.springframework.web.util.UriBuilder, java.net.URI> uri) {
         try {
-            return client.get().uri(uri).retrieve().body(JsonNode.class);
+            String body = client.get().uri(uri).retrieve().body(String.class);
+            if (body == null || body.isBlank()) return mapper.createObjectNode();
+            try {
+                return mapper.readTree(body);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+                throw new IllegalStateException("Pixabay API returned invalid JSON.");
+            }
         } catch (RestClientResponseException ex) {
             // Do not expose the request URL: Pixabay API keys are query parameters.
             if (ex.getStatusCode().value() == 429) {
